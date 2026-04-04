@@ -1,0 +1,40 @@
+# Scaffold for containerized MCP. Claude/Cursor normally spawn MCP as a local process;
+# for Docker you attach stdio to the container or plan a future HTTP MCP transport.
+#
+# RAG index survives via the `rag-index` volume.
+#
+# Example (run interactively with stdio — needed for MCP clients):
+#   docker compose run --rm rag-kit-mcp
+#
+# For Streamable HTTP (rag-kit) outside Compose: npm run mcp:http in rag-kit/
+#   (set RAG_HTTP_HOST=0.0.0.0 only if you understand DNS rebinding / auth — use RAG_MCP_HTTP_TOKEN).
+#
+services:
+  rag-kit-mcp:
+    build:
+      context: ./rag-kit
+      dockerfile: Dockerfile
+    stdin_open: true
+    tty: false
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY in .env or shell}
+      RAG_INDEX_PATH: /data/rag-index.json
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+    volumes:
+      - rag-index:/data
+
+  # Uncomment when ready; image is large (Chromium + Playwright).
+  # password-reset-mcp:
+  #   build:
+  #     context: ./mcp-password-reset
+  #     dockerfile: Dockerfile
+  #   stdin_open: true
+  #   environment:
+  #     SMTP_HOST: ${SMTP_HOST}
+  #     SMTP_PORT: ${SMTP_PORT:-587}
+  #     SMTP_USER: ${SMTP_USER}
+  #     SMTP_PASS: ${SMTP_PASS}
+  #     SMTP_FROM: ${SMTP_FROM}
+
+volumes:
+  rag-index:

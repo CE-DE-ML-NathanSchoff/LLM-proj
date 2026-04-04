@@ -1,0 +1,40 @@
+# Environment and secrets (never commit real keys)
+.env
+.env.*
+!.env.example
+.env.local
+
+# Local-only JSON configs that may contain API keys — use a ".local.json" suffix and keep them here or in your profile folder
+# Examples: mcp.cursor.local.json, claude-desktop.mcp.local.json
+*.local.json
+api-keys.local.json
+
+# Chat / LLM / Cursor local keys (never commit real values)
+chat.key
+chat-api.key
+.cursor-secrets
+.cursor-secrets.*
+
+# API keys / credentials often dropped by mistake
+*.pem
+*credentials*.json
+service-account*.json
+
+# Dependencies and build output
+node_modules/
+**/node_modules/
+
+# TypeScript build output (run `npm run build` in each package after clone)
+**/dist/
+
+# RAG: rag-data/ is NOT ignored — commit index + sources here if you want.
+# If the index grows too large, use Git LFS or move to RAG_INDEX_PATH outside the repo.
+
+# Playwright
+**/test-results/
+**/playwright-report/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log

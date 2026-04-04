@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "password-reset": {
+      "command": "node",
+      "args": ["/absolute/path/to/mcp-password-reset/dist/index.js"],
+      "env": {
+        "SMTP_HOST": "smtp.office365.com",
+        "SMTP_PORT": "587",
+        "SMTP_SECURE": "false",
+        "SMTP_USER": "helpdesk@yourcompany.com",
+        "SMTP_PASS": "your-app-password",
+        "SMTP_FROM": "helpdesk@yourcompany.com",
+        "TWILIO_ACCOUNT_SID": "",
+        "TWILIO_AUTH_TOKEN": "",
+        "TWILIO_PHONE_NUMBER": ""
+      }
+    }
+  }
+}

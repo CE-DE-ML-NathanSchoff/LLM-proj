@@ -1,0 +1,30 @@
+{
+  "mcpServers": {
+    "rag-kit": {
+      "command": "node",
+      "args": ["C:/Users/Natha/Desktop/mcp/rag-kit/dist/mcp/index.js"],
+      "env": {
+        "OPENAI_API_KEY": "sk-your-key-here",
+        "RAG_INDEX_PATH": "C:/Users/Natha/Desktop/mcp/rag-data/index.json",
+        "SMTP_HOST": "smtp.office365.com",
+        "SMTP_PORT": "587",
+        "SMTP_SECURE": "false",
+        "SMTP_USER": "your-sending-account@yourdomain.com",
+        "SMTP_PASS": "your-app-password-or-secret",
+        "SMTP_FROM": "your-sending-account@yourdomain.com"
+      }
+    },
+    "password-reset": {
+      "command": "node",
+      "args": ["C:/Users/Natha/Desktop/mcp/mcp-password-reset/dist/index.js"],
+      "env": {
+        "SMTP_HOST": "smtp.office365.com",
+        "SMTP_PORT": "587",
+        "SMTP_SECURE": "false",
+        "SMTP_USER": "helpdesk@yourcompany.com",
+        "SMTP_PASS": "your-app-password",
+        "SMTP_FROM": "helpdesk@yourcompany.com"
+      }
+    }
+  }
+}
