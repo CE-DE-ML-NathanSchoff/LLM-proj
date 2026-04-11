@@ -34,6 +34,13 @@ node_modules/
 **/test-results/
 **/playwright-report/
 
+# IT ticket app: local SQLite + dev TLS (see it-ticket-system/server/certs/README.md)
+it-ticket-system/server/**/*.db
+it-ticket-system/server/certs/*.pem
+it-ticket-system/server/certs/*.key
+it-ticket-system/server/certs/*.crt
+it-ticket-system/server/certs/*.csr
+
 # OS / editor
 .DS_Store
 Thumbs.db

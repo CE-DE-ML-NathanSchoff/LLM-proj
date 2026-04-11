@@ -1,0 +1,121 @@
+Project Setup & Run Guide
+
+Follow these steps in order. All commands are run from your project's root folder in your terminal.
+
+Step 1: Create Project Structure
+
+First, create the directories for your project.
+
+mkdir my-https-project
+cd my-https-project
+mkdir server
+mkdir client
+mkdir server/src
+mkdir server/certs
+
+
+Now, save all the files I provided into their correct locations (e.g., server/package.json, client/index.html, etc.).
+
+Step 2: Install Server Dependencies
+
+Navigate into the server directory and install the npm packages.
+
+cd server
+npm install
+
+
+Step 3: Generate HTTPS Certs (mkcert)
+
+This is a one-time setup. If you don't have mkcert, you must install it first.
+
+On macOS (using Homebrew):
+
+brew install mkcert
+
+
+On Windows (using Chocolatey):
+
+choco install mkcert
+
+
+Once mkcert is installed, run these commands:
+
+# 1. Install a local Certificate Authority (CA)
+mkcert -install
+
+# 2. Navigate to your server's certs folder
+cd certs
+
+# 3. Generate certs for "localhost"
+#    We are manually naming them to match src/index.ts
+mkcert -key-file localhost-key.pem -cert-file localhost.pem localhost 127.0.0.1 ::1
+
+# 4. Go back to the server directory
+cd ..
+
+
+You should now have localhost-key.pem and localhost.pem inside server/certs.
+
+Step 4 & 5: Setup & Migrate Database (Prisma)
+
+These commands will create your SQLite database file (dev.db) and generate the type-safe Prisma client.
+
+Make sure you are in the server directory.
+
+# This command reads your schema.prisma, creates the DB, and creates the 'Ticket' table.
+npx prisma migrate dev --name init
+
+# This generates the @prisma/client in node_modules based on your schema.
+npx prisma generate
+
+
+Step 6, 7, 8: (Code Already Provided)
+
+You have already saved the code for ticketRoutes.ts, index.ts, and index.html.
+
+Step 9: Run the Project!
+
+You'll need two terminals open.
+
+Terminal 1: Start the Server
+(Make sure you are in the server directory)
+
+npm run dev
+
+
+You should see:
+
+----------------------------------------------------
+✅ Secure Server running on https://localhost:8000
+----------------------------------------------------
+
+
+Terminal 2: Open the Client
+
+You don't need a webserver for the client. Just open the HTML file directly in your browser.
+
+Find the client/index.html file on your computer.
+
+Right-click -> Open With -> Google Chrome (or your preferred browser).
+
+IMPORTANT: First-Time Connection
+
+When you first open client/index.html, you will see a "Connection Error" box. This is expected.
+
+Because we created the certificate ourselves (self-signed), the browser doesn't trust it by default.
+
+To fix this:
+
+Click the link in the error box: https://localhost:8000/api/tickets
+
+Your browser will show a full-page security warning.
+
+Click "Advanced".
+
+Click "Proceed to localhost (unsafe)".
+
+You will see a JSON array (probably empty: []).
+
+Now, go back to the client/index.html tab and refresh the page.
+
+The error will be gone, and your app will be fully functional. You only have to do this once.
