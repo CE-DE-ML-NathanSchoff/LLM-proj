@@ -38,7 +38,21 @@ model Ticket {
   // --- Password reset (SSPR link email) ---
   passwordResetSentAt   DateTime?
   passwordResetLastError String?
+
+  // --- Auto-routing (from AI analyze) ---
+  // e.g. "password_reset" | "general" | "unknown"
+  routingIntent String?
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+/// Append-only metrics for dashboards / research (no PII in payload by convention).
+model AnalyticsEvent {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  eventType String
+  ticketId  Int?
+  /// JSON string (SQLite-friendly); parse in exporters / dashboards.
+  payload   String?
 }

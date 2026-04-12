@@ -18,22 +18,37 @@ console.log("------------------------------------------------");
 
 const anthropic = new Anthropic({ apiKey: apiKey });
 
-interface AISolution {
+export type RoutingIntent = "password_reset" | "general" | "unknown";
+
+export interface AISolution {
   complexity: "simple" | "complex";
-  analysis: string; 
-  solution: string; 
+  analysis: string;
+  solution: string;
+  /** Auto-routing: password_reset = Microsoft/password/SSPR style requests */
+  routingIntent: RoutingIntent;
+}
+
+function normalizeRoutingIntent(raw: unknown): RoutingIntent {
+  const v = String(raw ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/-/g, "_");
+  if (v === "password_reset") return "password_reset";
+  if (v === "general") return "general";
+  return "unknown";
 }
 
 // --- PROMPT 1: ANALYSIS (JSON) ---
 const SYSTEM_PROMPT = `
 You are an expert IT support specialist.
-Analyze the ticket. 
-1. Determine complexity ("simple" or "complex").
-2. Write a solution or escalation summary.
-3. Respond ONLY with a SINGLE-LINE, MINIFIED JSON object.
-4. Do NOT use actual newlines or indentation in the response.
-5. Escape all newlines inside strings as "\\n".
-Format: {"complexity": "...", "analysis": "...", "solution": "..."}
+Analyze the ticket.
+1. Classify routingIntent: "password_reset" if the user is asking about Microsoft/work/school password, PIN, passphrase, unlock account, or self-service password reset. Otherwise "general".
+2. Determine complexity: "simple" (single-step or well-scoped) vs "complex" (ambiguous, multi-system, or needs human judgment).
+3. Write analysis and solution text.
+Respond ONLY with a SINGLE-LINE, MINIFIED JSON object.
+Do NOT use actual newlines or indentation in the response.
+Escape newlines inside strings as "\\n".
+Format: {"routingIntent":"password_reset"|"general","complexity":"simple"|"complex","analysis":"...","solution":"..."}
 `;
 
 // --- PROMPT 2: FOLLOW-UP (TEXT) ---
@@ -85,9 +100,15 @@ export async function analyzeTicket(title: string, description: string | null): 
       }
     });
 
-    const parsed = JSON.parse(rawText) as AISolution;
-    console.log("✅ PARSED SUCCESSFULLY");
-    return parsed;
+    const parsed = JSON.parse(rawText) as Partial<AISolution> & Record<string, unknown>;
+    const routingIntent = normalizeRoutingIntent(parsed.routingIntent);
+    const complexity =
+      parsed.complexity === "complex" ? "complex" : "simple";
+    const analysis = String(parsed.analysis ?? "");
+    const solution = String(parsed.solution ?? "");
+
+    console.log("✅ PARSED SUCCESSFULLY", { routingIntent, complexity });
+    return { routingIntent, complexity, analysis, solution };
 
   } catch (error) {
     console.error("❌ AI SERVICE ERROR:", error);

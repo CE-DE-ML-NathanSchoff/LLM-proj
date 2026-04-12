@@ -16,6 +16,13 @@ The API is mounted at `/api/tickets`. Static files are served from `client/`.
 
 Copy `server/.env.example` → `server/.env` and set `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, and optionally `RESET_ALLOWED_EMAIL_DOMAINS`. Admin: **EMAIL SSPR LINK** on a ticket. API: `POST /api/tickets/:id/send-password-reset` with optional body `{ "portalUrl": "https://..." }`.
 
+## Auto-routing & metrics
+
+- After **Analyze with AI**, the model sets **`routingIntent`** (`password_reset` | `general` | `unknown`). Password-reset tickets get tailored copy and simple cases stay user-visible; complex cases escalate.
+- **`AnalyticsEvent`** stores append-only rows (`eventType`, optional `ticketId`, JSON in **`payload` text**). Events: `ticket.created`, `ticket.analyzed`, `sspr.email_sent`, `sspr.email_failed`.
+- Summary: `GET /api/tickets/metrics/summary?days=7` — counts by `eventType` (no raw ticket bodies).
+- For published research: export SQLite or query `AnalyticsEvent`; avoid storing PII in `payload` (current events omit email content).
+
 ## Branch
 
 Integrated on branch `ticket-merge` as **Layout A** inside the LLM-proj monorepo (`mcp-password-reset/`, `rag-kit/`).

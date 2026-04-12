@@ -234,10 +234,15 @@
         actions = `<button class="btn-sm btn-ghost" disabled>Thinking...</button>`;
       }
 
+      const intentChip =
+        t.routingIntent === 'password_reset'
+          ? '<span class="status-badge" style="background:#fff8e1;color:#e65100;font-size:0.7rem">PASSWORD RESET</span>'
+          : '';
+
       div.innerHTML = `
-        <div class="ticket-header">
-          <h3>${t.title}</h3>
-          <span class="status-badge">${statusText}</span>
+        <div class="ticket-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
+          <h3 style="margin:0;flex:1;min-width:120px">${t.title}</h3>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${intentChip}<span class="status-badge">${statusText}</span></div>
         </div>
         <p style="color:#555; margin-top:0;">${t.description || ''}</p>
         ${aiSection}

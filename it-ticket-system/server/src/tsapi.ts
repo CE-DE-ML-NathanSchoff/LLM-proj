@@ -7,6 +7,7 @@ import {
   getPortalUrl,
   sendPasswordResetLink,
 } from './resetMail';
+import { recordEvent } from './metrics';
 import * as dotenv from 'dotenv';
 
 dotenv.config();
@@ -91,6 +92,30 @@ router.get('/deleted', async (req, res) => {
   } catch (error) { handleError(res, error, 'Fetch deleted failed'); }
 });
 
+// GET /metrics/summary — aggregate AnalyticsEvent counts (last N days, default 7)
+router.get('/metrics/summary', async (req, res) => {
+  try {
+    const days = Math.min(90, Math.max(1, parseInt(String(req.query.days || '7'), 10) || 7));
+    const since = new Date(Date.now() - days * 86400000);
+    const [byType, total] = await Promise.all([
+      prisma.analyticsEvent.groupBy({
+        by: ['eventType'],
+        where: { createdAt: { gte: since } },
+        _count: { id: true },
+      }),
+      prisma.analyticsEvent.count({ where: { createdAt: { gte: since } } }),
+    ]);
+    res.json({
+      windowDays: days,
+      since: since.toISOString(),
+      total,
+      byEventType: byType.map((r) => ({ eventType: r.eventType, count: r._count.id })),
+    });
+  } catch (error) {
+    handleError(res, error, 'Metrics summary failed');
+  }
+});
+
 
 // ==========================================
 //  ACTION ROUTES
@@ -142,6 +167,11 @@ router.post('/', async (req, res) => {
         username: handle,
       },
     });
+    await recordEvent(prisma, {
+      eventType: 'ticket.created',
+      ticketId: newTicket.id,
+      payload: { hasDeliveryEmail: Boolean(delivery) },
+    });
     res.json(newTicket);
   } catch (error) {
     handleError(res, error, 'Create failed');
@@ -190,6 +220,7 @@ router.post('/:id/send-password-reset', async (req, res) => {
       data: { passwordResetSentAt: new Date(), passwordResetLastError: null },
     });
 
+    await recordEvent(prisma, { eventType: 'sspr.email_sent', ticketId: id, payload: {} });
     res.json({ success: true, sentTo: to, resetUrl, ticket: updated });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -201,37 +232,75 @@ router.post('/:id/send-password-reset', async (req, res) => {
     } catch {
       /* ignore */
     }
+    await recordEvent(prisma, {
+      eventType: 'sspr.email_failed',
+      ticketId: id,
+      payload: { error: msg.slice(0, 500) },
+    });
     res.status(400).json({ success: false, error: msg });
   }
 });
 
-// ANALYZE (Existing)
+// ANALYZE — AI classifies routingIntent; password_reset routes to SSPR-oriented messaging or escalation
 router.post('/:id/analyze', async (req, res) => {
   const { id } = req.params;
+  const ticketId = parseInt(id, 10);
   try {
-    const ticket = await prisma.ticket.findUnique({ where: { id: parseInt(id) }});
+    const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
     if (!ticket) return res.status(404).json({ error: 'Not found' });
 
-    await prisma.ticket.update({ where: { id: parseInt(id) }, data: { status: 'analyzing' }});
-    
+    await prisma.ticket.update({ where: { id: ticketId }, data: { status: 'analyzing' } });
+
     const aiResponse = await analyzeTicket(ticket.title, ticket.description);
-    
-    // Logic: Simple -> proposed, Complex -> escalated
-    let finalStatus = aiResponse.complexity === 'simple' ? 'solution-proposed' : 'escalated';
+    const intent = aiResponse.routingIntent;
+
+    let finalStatus: string;
+    let aiSolutionOut = aiResponse.solution;
+    let aiAnalysisOut = aiResponse.analysis;
+
+    if (intent === 'password_reset') {
+      if (aiResponse.complexity === 'simple') {
+        finalStatus = 'solution-proposed';
+        aiSolutionOut =
+          '[Password reset — auto-routed] IT can send the official Microsoft self-service reset link from the admin console (EMAIL SSPR LINK). ' +
+          aiResponse.solution;
+        aiAnalysisOut =
+          (aiResponse.analysis ? aiResponse.analysis + '\n\n' : '') +
+          '(Intent: password_reset, simple — SSPR link email is the preferred fix when policy allows.)';
+      } else {
+        finalStatus = 'escalated';
+        aiAnalysisOut =
+          (aiResponse.analysis ? aiResponse.analysis + '\n\n' : '') +
+          '(Intent: password_reset, complex — escalated for human review; SSPR may still apply.)';
+      }
+    } else {
+      finalStatus = aiResponse.complexity === 'simple' ? 'solution-proposed' : 'escalated';
+    }
 
     const updated = await prisma.ticket.update({
-      where: { id: parseInt(id) },
+      where: { id: ticketId },
       data: {
         status: finalStatus,
-        aiSolution: aiResponse.solution,
-        aiAnalysis: aiResponse.analysis,
-      }
+        routingIntent: intent,
+        aiSolution: aiSolutionOut,
+        aiAnalysis: aiAnalysisOut,
+      },
     });
+
+    await recordEvent(prisma, {
+      eventType: 'ticket.analyzed',
+      ticketId,
+      payload: {
+        routingIntent: intent,
+        complexity: aiResponse.complexity,
+        finalStatus,
+      },
+    });
+
     res.json(updated);
   } catch (error) {
-    // Reset on fail
-    await prisma.ticket.update({ where: { id: parseInt(id) }, data: { status: 'open' }});
-    handleError(res, error, 'Analyze failed'); 
+    await prisma.ticket.update({ where: { id: ticketId }, data: { status: 'open' } });
+    handleError(res, error, 'Analyze failed');
   }
 });
 
