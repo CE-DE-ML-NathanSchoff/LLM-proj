@@ -12,6 +12,10 @@ HTTPS Express server with Prisma (SQLite), static HTML client (user + admin), an
 
 The API is mounted at `/api/tickets`. Static files are served from `client/`.
 
+## Password reset (SSPR link)
+
+Copy `server/.env.example` → `server/.env` and set `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, and optionally `RESET_ALLOWED_EMAIL_DOMAINS`. Admin: **EMAIL SSPR LINK** on a ticket. API: `POST /api/tickets/:id/send-password-reset` with optional body `{ "portalUrl": "https://..." }`.
+
 ## Branch
 
-Integrated on branch `ticket-merge` as **Layout A**: this folder lives inside the LLM-proj monorepo next to `mcp-password-reset/` and `rag-kit/`. Future work will connect password-reset email flows to tickets and MCP-style policies.
+Integrated on branch `ticket-merge` as **Layout A** inside the LLM-proj monorepo (`mcp-password-reset/`, `rag-kit/`).

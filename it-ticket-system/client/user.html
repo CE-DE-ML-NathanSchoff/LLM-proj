@@ -35,7 +35,7 @@
     .card-form { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
     .form-group { margin-bottom: 1rem; }
     label { display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.9rem; }
-    input[type="text"], textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 1rem; box-sizing: border-box; font-family: inherit; }
+    input[type="text"], input[type="email"], textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 1rem; box-sizing: border-box; font-family: inherit; }
     .btn-primary { background: var(--accent-primary); color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; cursor: pointer; }
     .btn-primary:hover { background: var(--accent-hover); }
 
@@ -74,16 +74,27 @@
     <!-- Create Form -->
     <div class="card-form">
       <h3 style="margin-top:0">Create Ticket</h3>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:0">Your work/school email is used to match tickets to you.</p>
       <form id="create-form">
         <div class="form-group">
-          <label>Issue Title</label>
-          <!-- ID is input-title -->
+          <label>Full name</label>
+          <input type="text" id="input-fullname" placeholder="Jane Doe" required autocomplete="name">
+        </div>
+        <div class="form-group">
+          <label>Work / school email</label>
+          <input type="email" id="input-useremail" placeholder="you@school.edu" required autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label>Alternate email for notifications <span style="font-weight:400;color:#888">(optional)</span></label>
+          <input type="email" id="input-deliveryemail" placeholder="personal email if different" autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label>Issue title</label>
           <input type="text" id="input-title" placeholder="e.g. Cannot connect to VPN" required>
         </div>
         <div class="form-group">
           <label>Description</label>
-          <!-- ID is input-desc -->
-          <textarea id="input-desc" rows="3" placeholder="Details..."></textarea>
+          <textarea id="input-desc" rows="3" placeholder="What happened? What have you tried?"></textarea>
         </div>
         <button type="submit" class="btn-primary">Submit Ticket</button>
       </form>
@@ -94,22 +105,63 @@
 
   <script>
     const API_URL = '/api/tickets';
-    
-    // 1. Identity Logic
-    let currentUser = localStorage.getItem('ticket_username');
-    if (!currentUser) {
-      currentUser = prompt("Please enter your username:") || 'Anonymous';
-      localStorage.setItem('ticket_username', currentUser);
+    const LS_PROFILE = 'ticket_profile_v1';
+
+    function loadProfile() {
+      try {
+        const raw = localStorage.getItem(LS_PROFILE);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
     }
-    document.getElementById('user-badge').textContent = currentUser;
+
+    function saveProfile(p) {
+      localStorage.setItem(LS_PROFILE, JSON.stringify(p));
+    }
+
+    // 1. Identity — restore into form fields
+    const profile = loadProfile();
+    const fullNameEl = document.getElementById('input-fullname');
+    const userEmailEl = document.getElementById('input-useremail');
+    const deliveryEmailEl = document.getElementById('input-deliveryemail');
+    if (profile.fullName) fullNameEl.value = profile.fullName;
+    if (profile.userEmail) userEmailEl.value = profile.userEmail;
+    if (profile.deliveryEmail) deliveryEmailEl.value = profile.deliveryEmail;
+
+    function currentUserEmail() {
+      return (userEmailEl.value || '').trim().toLowerCase();
+    }
+
+    function updateBadge() {
+      const em = currentUserEmail();
+      document.getElementById('user-badge').textContent = em || 'Set your email below';
+    }
+    [fullNameEl, userEmailEl, deliveryEmailEl].forEach((el) =>
+      el.addEventListener('input', () => {
+        saveProfile({
+          fullName: fullNameEl.value.trim(),
+          userEmail: userEmailEl.value.trim(),
+          deliveryEmail: deliveryEmailEl.value.trim(),
+        });
+        updateBadge();
+      })
+    );
+    updateBadge();
 
     // 2. Fetch Logic
     async function refreshAllTickets() {
       const container = document.getElementById('ticket-list');
       container.innerHTML = '<p style="color:#888">Loading...</p>';
-      
+
+      const em = currentUserEmail();
+      if (!em) {
+        container.innerHTML = '<p style="color:#888">Enter your work/school email above to see your tickets.</p>';
+        return;
+      }
+
       try {
-        const res = await fetch(`${API_URL}/current?username=${encodeURIComponent(currentUser)}`);
+        const res = await fetch(`${API_URL}/current?userEmail=${encodeURIComponent(em)}`);
         const data = await res.json();
         
         container.innerHTML = '';
@@ -197,32 +249,47 @@
     // 4. Actions
     document.getElementById('create-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      
-      // --- THE FIX: Explicitly grabbing elements with new IDs ---
+
       const titleEl = document.getElementById('input-title');
       const descEl = document.getElementById('input-desc');
-      
-      if (!titleEl || !descEl) {
-        alert("Error: Input boxes not found. Code mismatch.");
+
+      const fullName = fullNameEl.value.trim();
+      const userEmail = userEmailEl.value.trim();
+      const deliveryEmail = deliveryEmailEl.value.trim();
+
+      if (!fullName || !userEmail) {
+        alert('Please enter your full name and work/school email.');
         return;
       }
 
-      const payload = { 
-        title: titleEl.value, 
+      saveProfile({ fullName, userEmail, deliveryEmail });
+      updateBadge();
+
+      const payload = {
+        title: titleEl.value.trim(),
         description: descEl.value,
-        username: currentUser 
+        fullName,
+        userEmail,
+        ...(deliveryEmail ? { deliveryEmail } : {}),
       };
 
       try {
         const res = await fetch(API_URL, {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify(payload)
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
         });
-        
-        if (!res.ok) throw new Error(await res.text());
-        
-        titleEl.value = ''; 
+
+        if (!res.ok) {
+          let msg = await res.text();
+          try {
+            const j = JSON.parse(msg);
+            if (j.error) msg = j.error;
+          } catch {}
+          throw new Error(msg);
+        }
+
+        titleEl.value = '';
         descEl.value = '';
         refreshAllTickets();
         

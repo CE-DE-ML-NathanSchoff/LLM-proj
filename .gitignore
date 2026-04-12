@@ -36,6 +36,7 @@ node_modules/
 
 # IT ticket app: local SQLite + dev TLS (see it-ticket-system/server/certs/README.md)
 it-ticket-system/server/**/*.db
+it-ticket-system/server/**/*.db-journal
 it-ticket-system/server/certs/*.pem
 it-ticket-system/server/certs/*.key
 it-ticket-system/server/certs/*.crt

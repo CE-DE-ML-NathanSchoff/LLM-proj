@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Ticket" ADD COLUMN "fullName" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Ticket" ADD COLUMN "userEmail" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Ticket" ADD COLUMN "deliveryEmail" TEXT;

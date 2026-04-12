@@ -79,7 +79,7 @@
     .ai-label { color: var(--warn); font-weight: bold; display: block; margin-bottom: 4px; }
 
     /* Actions */
-    .actions { margin-top: auto; display: flex; gap: 10px; border-top: 1px solid var(--border); padding-top: 15px; }
+    .actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--border); padding-top: 15px; }
     button {
       flex: 1; padding: 8px; border: none; border-radius: 4px; cursor: pointer;
       font-weight: bold; font-family: inherit; text-transform: uppercase; font-size: 0.8rem;
@@ -87,6 +87,7 @@
     .btn-solve { background: var(--success); color: #000; }
     .btn-trash { background: var(--danger); color: #fff; }
     .btn-restore { background: var(--warn); color: #000; }
+    .btn-sspr { background: var(--accent); color: #fff; }
     .btn-solve:hover { opacity: 0.9; }
 
   </style>
@@ -185,6 +186,14 @@
     }
   }
 
+  function esc(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   // --- 3. Render Logic ---
   function renderTicket(t) {
     const div = document.createElement('div');
@@ -216,24 +225,53 @@
     } else if (currentView === 'completed') {
       buttons = `<button class="btn-restore" onclick="perform(${t.id}, 'reopen')">RE-OPEN</button>`;
     } else {
-      // Standard Actions for Open/Escalated
+      const ssprBtn = t.userEmail
+        ? `<button type="button" class="btn-sspr" onclick="sendSsprLink(${t.id})">EMAIL SSPR LINK</button>`
+        : '';
       buttons = `
-        <button class="btn-solve" onclick="perform(${t.id}, 'complete')">RESOLVE</button>
-        <button class="btn-trash" onclick="perform(${t.id}, 'delete')">TRASH</button>
+        <button type="button" class="btn-solve" onclick="perform(${t.id}, 'complete')">RESOLVE</button>
+        ${ssprBtn}
+        <button type="button" class="btn-trash" onclick="perform(${t.id}, 'delete')">TRASH</button>
       `;
+    }
+
+    let ssprMeta = '';
+    if (t.passwordResetSentAt) {
+      ssprMeta += `<div style="font-size:0.75rem;color:var(--text-muted);margin:6px 0 0 0">SSPR link emailed: ${esc(new Date(t.passwordResetSentAt).toLocaleString())}</div>`;
+    }
+    if (t.passwordResetLastError) {
+      ssprMeta += `<div style="font-size:0.75rem;color:var(--danger);margin-top:4px">SSPR last error: ${esc(t.passwordResetLastError)}</div>`;
     }
 
     div.innerHTML = `
       <div class="ticket-meta">
-        <span class="user-tag">USER: ${t.username}</span>
+        <span class="user-tag">USER: ${esc(t.fullName || t.username)} · ${esc(t.userEmail || '—')}</span>
         <span class="id-tag">#${t.id} • ${new Date(t.createdAt).toLocaleDateString()}</span>
       </div>
       <h3>${t.title}</h3>
       <p>${t.description || 'No description provided.'}</p>
       ${aiBlock}
+      ${ssprMeta}
       <div class="actions">${buttons}</div>
     `;
     return div;
+  }
+
+  async function sendSsprLink(id) {
+    if (!confirm('Send Microsoft password-reset portal link to delivery email if set, otherwise work email?')) return;
+    try {
+      const res = await fetch(`${API_URL}/${id}/send-password-reset`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      alert('Sent to ' + (data.sentTo || 'recipient'));
+      refresh();
+    } catch (e) {
+      alert('SSPR email failed: ' + e.message);
+    }
   }
 
   // --- 4. Actions ---

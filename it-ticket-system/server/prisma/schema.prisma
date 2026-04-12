@@ -12,8 +12,11 @@ model Ticket {
   title       String
   description String?
   
-  // --- NEW: Identity ---
-  username    String   @default("Anonymous") // Who owns this?
+  // --- Identity (user portal) ---
+  username       String  @default("Anonymous") // Legacy / display handle; new tickets mirror userEmail
+  fullName       String  @default("")
+  userEmail      String  @default("") // Work/school email (UPN); required on new creates via API
+  deliveryEmail  String? // Optional: where to send notifications (e.g. password-reset link)
 
   // --- Status Logic ---
   // 'open'             -> Created
@@ -31,6 +34,10 @@ model Ticket {
   // --- NEW: Follow-Up Memory ---
   aiFollowUpQuestion String? // The user's one clarification question
   aiFollowUpAnswer   String? // The AI's response
+
+  // --- Password reset (SSPR link email) ---
+  passwordResetSentAt   DateTime?
+  passwordResetLastError String?
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
