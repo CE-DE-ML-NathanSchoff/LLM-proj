@@ -138,6 +138,17 @@ If unset, domain restrictions are disabled.
 
 **Gmail as SMTP:** Set **`SMTP_SERVICE=gmail`** (or **`SMTP_HOST=smtp.gmail.com`**). Use **`SMTP_USER`** = your Gmail address and **`SMTP_PASS`** = a [Google App Password](https://support.google.com/accounts/answer/185833) (with 2-Step Verification enabled), not your normal password. If you use the allowlist, include **`gmail.com`** for personal Gmail recipients.
 
+**Sender vs recipient (e.g. testerkit bot + ticket user):** `SMTP_USER` / `SMTP_FROM` only control **which account sends** mail (your bot, e.g. `noreply@testerkit…`). They are **not** the inbox that receives the reset link. The **To** address comes entirely from the tool call:
+
+| Ticket field (`/api/tickets`) | `reset_password` argument |
+|------------------------------|-----------------------------|
+| `fullName` | `userName` |
+| `userEmail` | `userEmail` (required — Microsoft work/school UPN for SSPR) |
+| `deliveryEmail` if set | `deliveryEmail` — link is sent **here** |
+| `deliveryEmail` empty | omit `deliveryEmail` — link is sent to `userEmail` |
+
+So: put the bot credentials in MCP **env**; when calling the tool from a ticket, pass **`deliveryEmail` from the ticket** if the user gave an alternate address, otherwise rely on **`userEmail`** from the ticket. **`RESET_ALLOWED_EMAIL_DOMAINS`** applies to those recipient addresses (and the work `userEmail`), not to the bot sender domain.
+
 ### Extending the Browser Flow
 
 Edit `src/browser.ts` to handle:
