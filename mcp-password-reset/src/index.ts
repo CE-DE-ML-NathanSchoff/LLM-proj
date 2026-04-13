@@ -25,7 +25,7 @@ import {
   getAllowedEmailDomains,
 } from "./allowlist.js";
 import { getMicrosoftResetUrl } from "./browser.js";
-import { sendResetEmail, type EmailConfig } from "./email.js";
+import { sendResetEmail } from "./email.js";
 import { sendResetSms } from "./sms.js";
 
 // ── Environment / Config ────────────────────────────────────────────────────
@@ -34,17 +34,6 @@ function requireEnv(name: string): string {
   const val = process.env[name];
   if (!val) throw new Error(`Missing required environment variable: ${name}`);
   return val;
-}
-
-function getEmailConfig(): EmailConfig {
-  return {
-    host: process.env.SMTP_HOST ?? "smtp.office365.com",
-    port: parseInt(process.env.SMTP_PORT ?? "587", 10),
-    secure: process.env.SMTP_SECURE === "true",
-    user: requireEnv("SMTP_USER"),
-    pass: requireEnv("SMTP_PASS"),
-    fromAddress: process.env.SMTP_FROM ?? requireEnv("SMTP_USER"),
-  };
 }
 
 function getMaxAttempts(): number {
@@ -352,12 +341,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
     // Step 2: Email and/or SMS the reset URL
     try {
-      const emailConfig = getEmailConfig();
       await sendResetEmail({
         toEmail: deliveryEmail,
         userName: input.userName,
         resetUrl: resetUrlForDelivery,
-        config: emailConfig,
       });
 
       let smsStatus: "skipped" | "sent" | "failed" = "skipped";

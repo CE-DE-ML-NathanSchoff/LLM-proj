@@ -136,6 +136,8 @@ RESET_ALLOWED_EMAIL_DOMAINS=university.edu,students.university.edu
 
 If unset, domain restrictions are disabled.
 
+**Gmail as SMTP:** Set **`SMTP_SERVICE=gmail`** (or **`SMTP_HOST=smtp.gmail.com`**). Use **`SMTP_USER`** = your Gmail address and **`SMTP_PASS`** = a [Google App Password](https://support.google.com/accounts/answer/185833) (with 2-Step Verification enabled), not your normal password. If you use the allowlist, include **`gmail.com`** for personal Gmail recipients.
+
 ### Extending the Browser Flow
 
 Edit `src/browser.ts` to handle:

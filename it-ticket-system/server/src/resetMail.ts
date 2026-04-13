@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import type { Transporter } from "nodemailer";
 
 export function getAllowedDomains(): string[] {
   const raw = process.env.RESET_ALLOWED_EMAIL_DOMAINS?.trim();
@@ -43,10 +44,28 @@ export interface SmtpConfig {
   fromAddress: string;
 }
 
+/** True when using Gmail / Google Workspace SMTP (not host-based Office365 defaults). */
+function useGmailSmtp(): boolean {
+  const svc = process.env.SMTP_SERVICE?.trim().toLowerCase();
+  if (svc === "gmail" || svc === "google") return true;
+  const host = (process.env.SMTP_HOST ?? "").trim().toLowerCase();
+  return host === "smtp.gmail.com" || host.endsWith(".gmail.com");
+}
+
 export function loadSmtpConfig(): SmtpConfig {
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASS?.trim();
   if (!user || !pass) throw new Error("SMTP_USER and SMTP_PASS are required");
+  if (useGmailSmtp()) {
+    return {
+      host: "smtp.gmail.com",
+      port: 587,
+      secure: false,
+      user,
+      pass,
+      fromAddress: process.env.SMTP_FROM?.trim() || user,
+    };
+  }
   return {
     host: process.env.SMTP_HOST ?? "smtp.office365.com",
     port: parseInt(process.env.SMTP_PORT ?? "587", 10),
@@ -55,6 +74,22 @@ export function loadSmtpConfig(): SmtpConfig {
     pass,
     fromAddress: process.env.SMTP_FROM?.trim() || user,
   };
+}
+
+/** Nodemailer transport: uses built-in Gmail preset when SMTP_SERVICE=gmail or host is smtp.gmail.com. */
+export function createSmtpTransporter(config: SmtpConfig): Transporter {
+  if (useGmailSmtp() || config.host.toLowerCase() === "smtp.gmail.com") {
+    return nodemailer.createTransport({
+      service: "gmail",
+      auth: { user: config.user, pass: config.pass },
+    });
+  }
+  return nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    auth: { user: config.user, pass: config.pass },
+  });
 }
 
 export function getPortalUrl(override?: string): string {
@@ -74,12 +109,7 @@ export async function sendPasswordResetLink(opts: {
   resetUrl: string;
 }): Promise<void> {
   const config = loadSmtpConfig();
-  const transporter = nodemailer.createTransport({
-    host: config.host,
-    port: config.port,
-    secure: config.secure,
-    auth: { user: config.user, pass: config.pass },
-  });
+  const transporter = createSmtpTransporter(config);
 
   const { toEmail, userName, resetUrl } = opts;
 

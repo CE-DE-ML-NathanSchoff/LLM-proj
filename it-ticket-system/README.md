@@ -16,6 +16,14 @@ The API is mounted at `/api/tickets`. Static files are served from `client/`.
 
 Set `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, and optionally `RESET_ALLOWED_EMAIL_DOMAINS` in `server/.env`.
 
+**Gmail / Google Workspace as SMTP:** The default host is Microsoft 365; Gmail will fail unless you switch the transport.
+
+1. Set **`SMTP_SERVICE=gmail`** (or **`SMTP_HOST=smtp.gmail.com`**).
+2. **`SMTP_USER`** = your full Gmail address; **`SMTP_PASS`** = a **[Google App Password](https://support.google.com/accounts/answer/185833)** (16 characters), not your normal login password — enable 2-Step Verification first, then create an app password for “Mail”.
+3. If you use **`RESET_ALLOWED_EMAIL_DOMAINS`**, include **`gmail.com`** (and any other domains you send to), or remove that variable while testing.
+
+**Microsoft 365 (default):** Leave `SMTP_HOST` unset or set `smtp.office365.com`; use an app password or SMTP AUTH as allowed by your tenant.
+
 - **User portal:** choose **Password or sign-in — email me the self-service reset link** when creating a ticket. The server emails the portal link to the alternate notification email if set, otherwise the work/school email. The JSON response includes `ssprEmail: { sent, sentTo?, resetUrl? }` or `{ sent: false, error }` if mail failed (ticket is still created).
 - **Admin:** **EMAIL SSPR LINK** on any ticket. API: `POST /api/tickets/:id/send-password-reset` with optional body `{ "portalUrl": "https://..." }`.
 
