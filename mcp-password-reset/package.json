@@ -4,6 +4,10 @@
   "description": "MCP Server for enterprise Microsoft password reset automation",
   "type": "module",
   "main": "dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./delivery": "./dist/deliver.js"
+  },
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",

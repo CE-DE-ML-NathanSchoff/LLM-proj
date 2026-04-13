@@ -8,7 +8,9 @@
     "start": "ts-node src/index.ts",
     "db:push": "prisma migrate deploy && prisma generate",
     "test:smoke": "node scripts/smoke.mjs",
-    "test:db": "prisma validate"
+    "test:db": "prisma validate",
+    "build:mcp": "npm run build --prefix ../../mcp-password-reset",
+    "postinstall": "npm run build:mcp"
   },
   "keywords": [],
   "author": "",
@@ -18,6 +20,7 @@
     "@prisma/client": "^5.17.0",
     "cors": "^2.8.5",
     "express": "^4.19.2",
+    "mcp-password-reset": "file:../../mcp-password-reset",
     "nodemailer": "^6.9.16"
   },
   "devDependencies": {

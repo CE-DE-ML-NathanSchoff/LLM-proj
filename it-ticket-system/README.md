@@ -5,16 +5,19 @@ HTTPS Express server with Prisma (SQLite), static HTML client (user + admin), an
 ## Run (development)
 
 1. `cd server` — install deps: `npm install`
-2. Create **`server/.env`** with at least `ANTHROPIC_API_KEY=sk-ant-…` (needed for **Analyze with AI**). Optional: `ANTHROPIC_MODEL` (defaults to `claude-haiku-4-5`), `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, `RESET_ALLOWED_EMAIL_DOMAINS`, `DEV_HTTP=1` to silence TLS warnings.
-3. Create TLS files under `server/certs/` per `server/howto.txt` and `server/certs/README.md`.
-4. `npx prisma migrate dev` and `npx prisma generate` if the DB is new.
-5. `npm run dev` — open `https://localhost:8000/user.html` (see howto for trusting mkcert).
+2. Create **`server/.env`** with at least `ANTHROPIC_API_KEY=sk-ant-…` (needed for **Analyze with AI**). Optional: `ANTHROPIC_MODEL` (defaults to `claude-haiku-4-5`), `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, `RESET_ALLOWED_EMAIL_DOMAINS`, `RESET_LINK_ONLY=true` (recommended: email the portal URL without Playwright), `DEV_HTTP=1` to silence TLS warnings.
+3. After `npm install` in **`server/`**, the **`mcp-password-reset`** package is built automatically (`postinstall`). If you change that package’s TypeScript, run `npm run build:mcp` from **`server/`** before starting the app.
+4. Create TLS files under `server/certs/` per `server/howto.txt` and `server/certs/README.md`.
+5. `npx prisma migrate dev` and `npx prisma generate` if the DB is new.
+6. `npm run dev` — open `https://localhost:8000/user.html` (see howto for trusting mkcert).
 
 The API is mounted at `/api/tickets`. Static files are served from `client/`.
 
 ## Password reset (SSPR link)
 
-Set `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, and optionally `RESET_ALLOWED_EMAIL_DOMAINS` in `server/.env`.
+The web server uses the same delivery code as the **`mcp-password-reset`** package (`deliverPasswordReset` from `mcp-password-reset/dist/deliver.js`): link-only mode, optional Playwright, SMTP, audit log, and allowlist — not a separate mailer.
+
+Set `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, and optionally `RESET_ALLOWED_EMAIL_DOMAINS` in `server/.env`. For the ticket app, set **`RESET_LINK_ONLY=true`** unless you intentionally want the server to launch Chromium (Playwright) to capture a session URL — heavier and often blocked by CAPTCHA/MFA.
 
 **Gmail / Google Workspace as SMTP:** The default host is Microsoft 365; Gmail will fail unless you switch the transport.
 

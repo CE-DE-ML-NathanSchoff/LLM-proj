@@ -8,12 +8,8 @@ import { Router } from 'express';
 import { PrismaClient, type Ticket } from '@prisma/client';
 // Note: We now import answerFollowUp too
 import { analyzeTicket, answerFollowUp } from './aiService';
-import {
-  assertEmailsAllowed,
-  getPortalUrl,
-  sendPasswordResetLink,
-} from './resetMail';
 import { recordEvent } from './metrics';
+import { loadMcpDelivery } from './loadMcpDelivery';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -28,7 +24,11 @@ type SsprSendResult =
   | { ok: true; sentTo: string; resetUrl: string; ticket: Ticket }
   | { ok: false; error: string };
 
-/** Shared by POST / (auto-send) and POST /:id/send-password-reset (admin). */
+/**
+ * Sends the SSPR link using the same pipeline as the MCP `reset_password` tool
+ * (`mcp-password-reset/deliver`). Requires matching env: SMTP_*, RESET_*,
+ * optional RESET_LINK_ONLY + RESET_DEFAULT_PORTAL_URL, Playwright when not link-only.
+ */
 async function trySendSsprEmail(
   ticketId: number,
   portalOverride?: string
@@ -49,22 +49,62 @@ async function trySendSsprEmail(
       return { ok: false, error: 'Invalid deliveryEmail on ticket' };
     }
 
-    assertEmailsAllowed(work, to);
-    const resetUrl = getPortalUrl(portalOverride);
-
-    await sendPasswordResetLink({
-      toEmail: to,
+    const m = await loadMcpDelivery();
+    const parsed = m.ResetPasswordSchema.safeParse({
       userName: (ticket.fullName || '').trim() || work,
-      resetUrl,
+      userEmail: work,
+      ...(to !== work ? { deliveryEmail: to } : {}),
+      ...(portalOverride?.trim() ? { tenantSsprUrl: portalOverride.trim() } : {}),
     });
+    if (!parsed.success) {
+      return { ok: false, error: parsed.error.message };
+    }
 
-    const updated = await prisma.ticket.update({
-      where: { id: ticketId },
-      data: { passwordResetSentAt: new Date(), passwordResetLastError: null },
+    const outcome = await m.deliverPasswordReset(parsed.data);
+
+    if (outcome.success) {
+      const updated = await prisma.ticket.update({
+        where: { id: ticketId },
+        data: { passwordResetSentAt: new Date(), passwordResetLastError: null },
+      });
+      await recordEvent(prisma, {
+        eventType: 'sspr.email_sent',
+        ticketId,
+        payload: { via: 'mcp-password-reset', partial: Boolean(outcome.partial) },
+      });
+      return {
+        ok: true,
+        sentTo: outcome.deliveryEmail,
+        resetUrl: outcome.resetUrl,
+        ticket: updated,
+      };
+    }
+
+    const msg = [
+      outcome.error,
+      outcome.hint,
+      outcome.note,
+    ]
+      .filter(Boolean)
+      .join(' — ');
+    try {
+      await prisma.ticket.update({
+        where: { id: ticketId },
+        data: { passwordResetLastError: msg.slice(0, 2000) },
+      });
+    } catch {
+      /* ignore */
+    }
+    await recordEvent(prisma, {
+      eventType: 'sspr.email_failed',
+      ticketId,
+      payload: {
+        error: msg.slice(0, 500),
+        via: 'mcp-password-reset',
+        phase: outcome.phase ?? null,
+      },
     });
-
-    await recordEvent(prisma, { eventType: 'sspr.email_sent', ticketId, payload: {} });
-    return { ok: true, sentTo: to, resetUrl, ticket: updated };
+    return { ok: false, error: msg };
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     try {
