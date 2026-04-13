@@ -15,9 +15,7 @@ function normalizeAnthropicKey(raw: string | undefined): string | undefined {
 
 const apiKey = normalizeAnthropicKey(process.env.ANTHROPIC_API_KEY);
 if (!apiKey) {
-  console.warn(
-    "[aiService] ANTHROPIC_API_KEY missing — add it to server/.env (not .env.example)."
-  );
+  console.warn("[aiService] ANTHROPIC_API_KEY missing — create server/.env (see it-ticket-system README).");
 } else if (!apiKey.startsWith("sk-ant-")) {
   console.warn(
     "[aiService] ANTHROPIC_API_KEY should start with sk-ant- — check for typos or wrong key type."
@@ -26,9 +24,9 @@ if (!apiKey) {
 
 const anthropic = new Anthropic({ apiKey: apiKey ?? "" });
 
-/** Haiku 3 (20240307) was retired for many orgs; default to 3.5 Haiku. Override with ANTHROPIC_MODEL in .env */
+/** Default: current Haiku (see https://docs.anthropic.com/en/docs/about-claude/models). Override with ANTHROPIC_MODEL if your org differs. */
 const CHAT_MODEL =
-  process.env.ANTHROPIC_MODEL?.trim() || "claude-3-5-haiku-20241022";
+  process.env.ANTHROPIC_MODEL?.trim() || "claude-haiku-4-5";
 if (apiKey) {
   console.log(`[aiService] model=${CHAT_MODEL}`);
 }

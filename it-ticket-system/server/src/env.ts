@@ -11,7 +11,7 @@ const result = dotenv.config({ path: envPath, quiet: true });
 if (result.error) {
   if ((result.error as NodeJS.ErrnoException).code === "ENOENT") {
     console.warn(
-      `[env] No file at ${envPath} — copy .env.example to .env and add keys (see README).`
+      `[env] No file at ${envPath} — create it with ANTHROPIC_API_KEY=… (see it-ticket-system README).`
     );
   } else {
     console.warn("[env] dotenv:", result.error.message);

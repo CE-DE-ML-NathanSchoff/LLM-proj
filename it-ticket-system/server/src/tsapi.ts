@@ -332,7 +332,7 @@ router.post('/:id/analyze', async (req, res) => {
       if (/model:/i.test(msg)) {
         return res.status(400).json({
           error:
-            'Anthropic model not found (404). Set ANTHROPIC_MODEL in server/.env to a model your org can use (e.g. claude-3-5-haiku-20241022). See https://docs.anthropic.com/en/docs/about-claude/models',
+            'Anthropic model not found (404). Set ANTHROPIC_MODEL in server/.env to an id from https://docs.anthropic.com/en/docs/about-claude/models (try claude-haiku-4-5 or claude-sonnet-4-6).',
         });
       }
     }
@@ -374,7 +374,7 @@ router.post('/:id/followup', async (req, res) => {
     if (error instanceof NotFoundError && /model:/i.test(String((error as Error).message))) {
       return res.status(400).json({
         error:
-          'Anthropic model not found — set ANTHROPIC_MODEL in server/.env (see docs.anthropic.com models list).',
+          'Anthropic model not found — set ANTHROPIC_MODEL in server/.env (e.g. claude-haiku-4-5-20251001). See Anthropic models docs.',
       });
     }
     if (tryAnthropicBillingError(res, error)) return;

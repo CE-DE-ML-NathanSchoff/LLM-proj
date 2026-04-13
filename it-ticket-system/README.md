@@ -5,7 +5,7 @@ HTTPS Express server with Prisma (SQLite), static HTML client (user + admin), an
 ## Run (development)
 
 1. `cd server` — install deps: `npm install`
-2. Copy **`server/.env.example` → `server/.env`** and set at least `ANTHROPIC_API_KEY` (needed for **Analyze with AI**). Without `.env`, the key check warns and analyze will fail.
+2. Create **`server/.env`** with at least `ANTHROPIC_API_KEY=sk-ant-…` (needed for **Analyze with AI**). Optional: `ANTHROPIC_MODEL` (defaults to `claude-haiku-4-5`), `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, `RESET_ALLOWED_EMAIL_DOMAINS`, `DEV_HTTP=1` to silence TLS warnings.
 3. Create TLS files under `server/certs/` per `server/howto.txt` and `server/certs/README.md`.
 4. `npx prisma migrate dev` and `npx prisma generate` if the DB is new.
 5. `npm run dev` — open `https://localhost:8000/user.html` (see howto for trusting mkcert).
@@ -14,7 +14,7 @@ The API is mounted at `/api/tickets`. Static files are served from `client/`.
 
 ## Password reset (SSPR link)
 
-Copy `server/.env.example` → `server/.env` and set `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, and optionally `RESET_ALLOWED_EMAIL_DOMAINS`. Admin: **EMAIL SSPR LINK** on a ticket. API: `POST /api/tickets/:id/send-password-reset` with optional body `{ "portalUrl": "https://..." }`.
+Set `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, and optionally `RESET_ALLOWED_EMAIL_DOMAINS` in `server/.env`. Admin: **EMAIL SSPR LINK** on a ticket. API: `POST /api/tickets/:id/send-password-reset` with optional body `{ "portalUrl": "https://..." }`.
 
 ## Auto-routing & metrics
 
