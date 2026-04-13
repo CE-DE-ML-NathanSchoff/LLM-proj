@@ -1,3 +1,4 @@
+import './env';
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 // Note: We now import answerFollowUp too
@@ -8,9 +9,6 @@ import {
   sendPasswordResetLink,
 } from './resetMail';
 import { recordEvent } from './metrics';
-import * as dotenv from 'dotenv';
-
-dotenv.config();
 
 const router = Router();
 const prisma = new PrismaClient();

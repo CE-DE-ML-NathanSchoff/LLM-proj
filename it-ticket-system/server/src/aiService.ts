@@ -2,19 +2,15 @@ import Anthropic from '@anthropic-ai/sdk';
 import * as dotenv from 'dotenv';
 import path from 'path';
 
-// 1. Explicitly load the .env file
+// Fallback if this file is imported without index.ts (e.g. one-off script)
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-// 2. DEBUG: Check API Key
 const apiKey = process.env.ANTHROPIC_API_KEY;
-console.log("------------------------------------------------");
-console.log("🔑 API KEY CHECK:");
-if (apiKey) {
-  console.log("✅ Found key starting with:", apiKey.substring(0, 10) + "...");
-} else {
-  console.log("❌ NO API KEY FOUND. Please check server/.env file.");
+if (!apiKey) {
+  console.warn(
+    "[aiService] ANTHROPIC_API_KEY missing — add it to server/.env (not .env.example). Analyze will fail until set."
+  );
 }
-console.log("------------------------------------------------");
 
 const anthropic = new Anthropic({ apiKey: apiKey });
 
