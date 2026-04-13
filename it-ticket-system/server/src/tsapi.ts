@@ -1,4 +1,5 @@
 import './env';
+import { AuthenticationError } from '@anthropic-ai/sdk';
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 // Note: We now import answerFollowUp too
@@ -298,6 +299,12 @@ router.post('/:id/analyze', async (req, res) => {
     res.json(updated);
   } catch (error) {
     await prisma.ticket.update({ where: { id: ticketId }, data: { status: 'open' } });
+    if (error instanceof AuthenticationError) {
+      return res.status(401).json({
+        error:
+          'Anthropic API key rejected (401). Create a new key at https://console.anthropic.com/ → set ANTHROPIC_API_KEY in server/.env (sk-ant-…, no quotes, no spaces). Restart nodemon.',
+      });
+    }
     handleError(res, error, 'Analyze failed');
   }
 });
@@ -325,7 +332,15 @@ router.post('/:id/followup', async (req, res) => {
       }
     });
     res.json(updated);
-  } catch (error) { handleError(res, error, 'Follow-up failed'); }
+  } catch (error) {
+    if (error instanceof AuthenticationError) {
+      return res.status(401).json({
+        error:
+          'Anthropic API key rejected (401). Update ANTHROPIC_API_KEY in server/.env and restart.',
+      });
+    }
+    handleError(res, error, 'Follow-up failed');
+  }
 });
 
 // NEW: ESCALATE (User pushes to human)

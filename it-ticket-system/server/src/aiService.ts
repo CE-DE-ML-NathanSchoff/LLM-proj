@@ -1,15 +1,30 @@
-import Anthropic from '@anthropic-ai/sdk';
+import Anthropic, { AuthenticationError } from "@anthropic-ai/sdk";
 
-// Env is loaded by ./env (imported first from tsapi.ts) before this module runs.
+/** Trim and strip accidental quotes from .env (e.g. KEY="sk-ant-..."). */
+function normalizeAnthropicKey(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  let s = raw.trim();
+  if (
+    (s.startsWith('"') && s.endsWith('"')) ||
+    (s.startsWith("'") && s.endsWith("'"))
+  ) {
+    s = s.slice(1, -1).trim();
+  }
+  return s || undefined;
+}
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
+const apiKey = normalizeAnthropicKey(process.env.ANTHROPIC_API_KEY);
 if (!apiKey) {
   console.warn(
-    "[aiService] ANTHROPIC_API_KEY missing — add it to server/.env (not .env.example). Analyze will fail until set."
+    "[aiService] ANTHROPIC_API_KEY missing — add it to server/.env (not .env.example)."
+  );
+} else if (!apiKey.startsWith("sk-ant-")) {
+  console.warn(
+    "[aiService] ANTHROPIC_API_KEY should start with sk-ant- — check for typos or wrong key type."
   );
 }
 
-const anthropic = new Anthropic({ apiKey: apiKey });
+const anthropic = new Anthropic({ apiKey: apiKey ?? "" });
 
 export type RoutingIntent = "password_reset" | "general" | "unknown";
 
