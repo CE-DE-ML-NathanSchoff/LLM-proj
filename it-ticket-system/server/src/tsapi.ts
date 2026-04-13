@@ -1,5 +1,9 @@
 import './env';
-import { AuthenticationError, BadRequestError } from '@anthropic-ai/sdk';
+import {
+  AuthenticationError,
+  BadRequestError,
+  NotFoundError,
+} from '@anthropic-ai/sdk';
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 // Note: We now import answerFollowUp too
@@ -323,6 +327,15 @@ router.post('/:id/analyze', async (req, res) => {
           'Anthropic API key rejected (401). Create a new key at https://console.anthropic.com/ → set ANTHROPIC_API_KEY in server/.env (sk-ant-…, no quotes, no spaces). Restart nodemon.',
       });
     }
+    if (error instanceof NotFoundError) {
+      const msg = String((error as Error).message || '');
+      if (/model:/i.test(msg)) {
+        return res.status(400).json({
+          error:
+            'Anthropic model not found (404). Set ANTHROPIC_MODEL in server/.env to a model your org can use (e.g. claude-3-5-haiku-20241022). See https://docs.anthropic.com/en/docs/about-claude/models',
+        });
+      }
+    }
     if (tryAnthropicBillingError(res, error)) return;
     handleError(res, error, 'Analyze failed');
   }
@@ -356,6 +369,12 @@ router.post('/:id/followup', async (req, res) => {
       return res.status(401).json({
         error:
           'Anthropic API key rejected (401). Update ANTHROPIC_API_KEY in server/.env and restart.',
+      });
+    }
+    if (error instanceof NotFoundError && /model:/i.test(String((error as Error).message))) {
+      return res.status(400).json({
+        error:
+          'Anthropic model not found — set ANTHROPIC_MODEL in server/.env (see docs.anthropic.com models list).',
       });
     }
     if (tryAnthropicBillingError(res, error)) return;

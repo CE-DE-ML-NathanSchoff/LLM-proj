@@ -26,6 +26,13 @@ if (!apiKey) {
 
 const anthropic = new Anthropic({ apiKey: apiKey ?? "" });
 
+/** Haiku 3 (20240307) was retired for many orgs; default to 3.5 Haiku. Override with ANTHROPIC_MODEL in .env */
+const CHAT_MODEL =
+  process.env.ANTHROPIC_MODEL?.trim() || "claude-3-5-haiku-20241022";
+if (apiKey) {
+  console.log(`[aiService] model=${CHAT_MODEL}`);
+}
+
 export type RoutingIntent = "password_reset" | "general" | "unknown";
 
 export interface AISolution {
@@ -76,7 +83,7 @@ export async function analyzeTicket(title: string, description: string | null): 
     const userMessage = `Title: ${title}\nDescription: ${description || 'N/A'}`;
 
     const response = await anthropic.messages.create({
-      model: "claude-3-haiku-20240307", 
+      model: CHAT_MODEL,
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: userMessage }],
       max_tokens: 1024,
@@ -137,7 +144,7 @@ export async function answerFollowUp(title: string, originalSolution: string, us
     `;
 
     const response = await anthropic.messages.create({
-      model: "claude-3-haiku-20240307", 
+      model: CHAT_MODEL,
       system: FOLLOWUP_PROMPT,
       messages: [{ role: "user", content: context }],
       max_tokens: 512,
