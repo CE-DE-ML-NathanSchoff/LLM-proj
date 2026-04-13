@@ -6,7 +6,7 @@ import path from "path";
 import dotenv from "dotenv";
 
 const envPath = path.resolve(__dirname, "../.env");
-const result = dotenv.config({ path: envPath });
+const result = dotenv.config({ path: envPath, quiet: true });
 
 if (result.error) {
   if ((result.error as NodeJS.ErrnoException).code === "ENOENT") {

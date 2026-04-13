@@ -1,9 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
-import * as dotenv from 'dotenv';
-import path from 'path';
 
-// Fallback if this file is imported without index.ts (e.g. one-off script)
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+// Env is loaded by ./env (imported first from tsapi.ts) before this module runs.
 
 const apiKey = process.env.ANTHROPIC_API_KEY;
 if (!apiKey) {
