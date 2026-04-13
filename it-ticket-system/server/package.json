@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "nodemon src/index.ts",
     "start": "ts-node src/index.ts",
-    "db:push": "prisma migrate deploy && prisma generate"
+    "db:push": "prisma migrate deploy && prisma generate",
+    "test:smoke": "node scripts/smoke.mjs",
+    "test:db": "prisma validate"
   },
   "keywords": [],
   "author": "",

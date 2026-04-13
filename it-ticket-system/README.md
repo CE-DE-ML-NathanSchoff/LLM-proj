@@ -23,6 +23,16 @@ Copy `server/.env.example` → `server/.env` and set `SMTP_*`, `RESET_DEFAULT_PO
 - Summary: `GET /api/tickets/metrics/summary?days=7` — counts by `eventType` (no raw ticket bodies).
 - For published research: export SQLite or query `AnalyticsEvent`; avoid storing PII in `payload` (current events omit email content).
 
+## Testing integration
+
+**1. Schema / DB (no server):** `cd server && npm run test:db` — validates Prisma schema.
+
+**2. Automated smoke (server must be running with HTTPS):** Terminal A: `npm run dev`. Terminal B: `npm run test:smoke` — hits `metrics/summary`, creates a ticket, checks `/current`. Optional AI step (uses Anthropic): macOS/Linux `SMOKE_RUN_AI=1 npm run test:smoke`; PowerShell `$env:SMOKE_RUN_AI='1'; npm run test:smoke`.
+
+**3. Manual E2E:** Trust cert per `howto.txt`, open `user.html`, submit a ticket, click **Analyze with AI**, open `admin.html`, confirm **routingIntent** and use **EMAIL SSPR LINK** after setting `SMTP_*` in `.env`.
+
+**4. SSPR email:** Requires real SMTP in `.env`; smoke does not send mail — test that path manually from admin.
+
 ## Branch
 
 Integrated on branch `ticket-merge` as **Layout A** inside the LLM-proj monorepo (`mcp-password-reset/`, `rag-kit/`).
