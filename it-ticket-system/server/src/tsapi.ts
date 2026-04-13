@@ -1,5 +1,5 @@
 import './env';
-import { AuthenticationError } from '@anthropic-ai/sdk';
+import { AuthenticationError, BadRequestError } from '@anthropic-ai/sdk';
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 // Note: We now import answerFollowUp too
@@ -25,6 +25,24 @@ const handleError = (res: any, error: any, msg: string) => {
   console.error(msg, error);
   res.status(500).json({ error: msg });
 };
+
+/** Anthropic 400 often means insufficient credits — surface clearly for the UI. */
+function tryAnthropicBillingError(
+  res: any,
+  error: unknown
+): boolean {
+  if (error instanceof BadRequestError) {
+    const text = `${error.message} ${JSON.stringify((error as { error?: { error?: { message?: string } } }).error ?? "")}`;
+    if (/credit|balance|billing|Plans/i.test(text)) {
+      res.status(402).json({
+        error:
+          'Anthropic API: no credits or billing required. Open https://console.anthropic.com/settings/plans → add credits or a payment method, then try Analyze again.',
+      });
+      return true;
+    }
+  }
+  return false;
+}
 
 // ==========================================
 //  GET ROUTES (Now with Username Filtering)
@@ -305,6 +323,7 @@ router.post('/:id/analyze', async (req, res) => {
           'Anthropic API key rejected (401). Create a new key at https://console.anthropic.com/ → set ANTHROPIC_API_KEY in server/.env (sk-ant-…, no quotes, no spaces). Restart nodemon.',
       });
     }
+    if (tryAnthropicBillingError(res, error)) return;
     handleError(res, error, 'Analyze failed');
   }
 });
@@ -339,6 +358,7 @@ router.post('/:id/followup', async (req, res) => {
           'Anthropic API key rejected (401). Update ANTHROPIC_API_KEY in server/.env and restart.',
       });
     }
+    if (tryAnthropicBillingError(res, error)) return;
     handleError(res, error, 'Follow-up failed');
   }
 });
