@@ -5,13 +5,16 @@
  * In another terminal:
  *   npm run test:smoke
  *
- * Uses local HTTPS with self-signed certs (NODE_TLS_REJECT_UNAUTHORIZED=0 for this process only).
+ * Default base is HTTP (matches dev server when mkcert files are missing).
+ * For HTTPS + mkcert: SMOKE_BASE_URL=https://localhost:8000 npm run test:smoke
  * Does NOT call Anthropic unless you set SMOKE_RUN_AI=1 (costs API usage).
  */
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+if ((process.env.SMOKE_BASE_URL || "").startsWith("https:")) {
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+}
 
-const BASE = process.env.SMOKE_BASE_URL || "https://localhost:8000";
+const BASE = process.env.SMOKE_BASE_URL || "http://localhost:8000";
 const API = `${BASE}/api/tickets`;
 
 const email = `smoke.${Date.now()}@example.com`;

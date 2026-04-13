@@ -5,7 +5,7 @@ HTTPS Express server with Prisma (SQLite), static HTML client (user + admin), an
 ## Run (development)
 
 1. `cd server` — install deps: `npm install`
-2. Copy `.env` from `.env.example` pattern (see `server` README); set `ANTHROPIC_API_KEY`.
+2. Copy **`server/.env.example` → `server/.env`** and set at least `ANTHROPIC_API_KEY` (needed for **Analyze with AI**). Without `.env`, the key check warns and analyze will fail.
 3. Create TLS files under `server/certs/` per `server/howto.txt` and `server/certs/README.md`.
 4. `npx prisma migrate dev` and `npx prisma generate` if the DB is new.
 5. `npm run dev` — open `https://localhost:8000/user.html` (see howto for trusting mkcert).
@@ -27,7 +27,7 @@ Copy `server/.env.example` → `server/.env` and set `SMTP_*`, `RESET_DEFAULT_PO
 
 **1. Schema / DB (no server):** `cd server && npm run test:db` — validates Prisma schema.
 
-**2. Automated smoke (server must be running with HTTPS):** Terminal A: `npm run dev`. Terminal B: `npm run test:smoke` — hits `metrics/summary`, creates a ticket, checks `/current`. Optional AI step (uses Anthropic): macOS/Linux `SMOKE_RUN_AI=1 npm run test:smoke`; PowerShell `$env:SMOKE_RUN_AI='1'; npm run test:smoke`.
+**2. Automated smoke (server running):** Terminal A: `npm run dev`. Terminal B: `npm run test:smoke` (defaults to **http://localhost:8000**). If you use mkcert HTTPS, run `set SMOKE_BASE_URL=https://localhost:8000` before smoke (PowerShell: `$env:SMOKE_BASE_URL='https://localhost:8000'`). Optional AI: `SMOKE_RUN_AI=1` plus `ANTHROPIC_API_KEY` in `.env`.
 
 **3. Manual E2E:** Trust cert per `howto.txt`, open `user.html`, submit a ticket, click **Analyze with AI**, open `admin.html`, confirm **routingIntent** and use **EMAIL SSPR LINK** after setting `SMTP_*` in `.env`.
 
