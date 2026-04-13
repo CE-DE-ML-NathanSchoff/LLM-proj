@@ -35,7 +35,7 @@
     .card-form { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
     .form-group { margin-bottom: 1rem; }
     label { display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.9rem; }
-    input[type="text"], input[type="email"], textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 1rem; box-sizing: border-box; font-family: inherit; }
+    input[type="text"], input[type="email"], textarea, select { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 1rem; box-sizing: border-box; font-family: inherit; background: #fff; }
     .btn-primary { background: var(--accent-primary); color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; cursor: pointer; }
     .btn-primary:hover { background: var(--accent-hover); }
 
@@ -89,6 +89,14 @@
           <input type="email" id="input-deliveryemail" placeholder="personal email if different" autocomplete="email">
         </div>
         <div class="form-group">
+          <label>What do you need?</label>
+          <select id="input-issue-category" aria-label="Issue type">
+            <option value="general">General IT request</option>
+            <option value="password_reset">Password or sign-in — email me the self-service reset link</option>
+          </select>
+          <p id="issue-category-hint" style="display:none;color:var(--text-secondary);font-size:0.85rem;margin:6px 0 0 0">We will email the official password-reset page link to your notification email if set, otherwise your work/school email.</p>
+        </div>
+        <div class="form-group">
           <label>Issue title</label>
           <input type="text" id="input-title" placeholder="e.g. Cannot connect to VPN" required>
         </div>
@@ -125,9 +133,33 @@
     const fullNameEl = document.getElementById('input-fullname');
     const userEmailEl = document.getElementById('input-useremail');
     const deliveryEmailEl = document.getElementById('input-deliveryemail');
+    const issueCategoryEl = document.getElementById('input-issue-category');
+    const issueCategoryHint = document.getElementById('issue-category-hint');
     if (profile.fullName) fullNameEl.value = profile.fullName;
     if (profile.userEmail) userEmailEl.value = profile.userEmail;
     if (profile.deliveryEmail) deliveryEmailEl.value = profile.deliveryEmail;
+    if (profile.issueCategory === 'password_reset' || profile.issueCategory === 'general') {
+      issueCategoryEl.value = profile.issueCategory;
+    }
+
+    function syncIssueCategoryHint() {
+      const pr = issueCategoryEl.value === 'password_reset';
+      issueCategoryHint.style.display = pr ? 'block' : 'none';
+    }
+    issueCategoryEl.addEventListener('change', () => {
+      syncIssueCategoryHint();
+      const titleEl = document.getElementById('input-title');
+      if (issueCategoryEl.value === 'password_reset' && !titleEl.value.trim()) {
+        titleEl.value = 'Password reset request';
+      }
+      saveProfile({
+        fullName: fullNameEl.value.trim(),
+        userEmail: userEmailEl.value.trim(),
+        deliveryEmail: deliveryEmailEl.value.trim(),
+        issueCategory: issueCategoryEl.value,
+      });
+    });
+    syncIssueCategoryHint();
 
     function currentUserEmail() {
       return (userEmailEl.value || '').trim().toLowerCase();
@@ -143,6 +175,7 @@
           fullName: fullNameEl.value.trim(),
           userEmail: userEmailEl.value.trim(),
           deliveryEmail: deliveryEmailEl.value.trim(),
+          issueCategory: issueCategoryEl.value,
         });
         updateBadge();
       })
@@ -257,6 +290,7 @@
 
       const titleEl = document.getElementById('input-title');
       const descEl = document.getElementById('input-desc');
+      const issueCat = issueCategoryEl.value;
 
       const fullName = fullNameEl.value.trim();
       const userEmail = userEmailEl.value.trim();
@@ -267,7 +301,7 @@
         return;
       }
 
-      saveProfile({ fullName, userEmail, deliveryEmail });
+      saveProfile({ fullName, userEmail, deliveryEmail, issueCategory: issueCat });
       updateBadge();
 
       const payload = {
@@ -276,6 +310,7 @@
         fullName,
         userEmail,
         ...(deliveryEmail ? { deliveryEmail } : {}),
+        ...(issueCat === 'password_reset' ? { issueCategory: 'password_reset' } : {}),
       };
 
       try {
@@ -292,6 +327,23 @@
             if (j.error) msg = j.error;
           } catch {}
           throw new Error(msg);
+        }
+
+        const created = await res.json();
+        if (created.ssprEmail) {
+          if (created.ssprEmail.sent) {
+            alert(
+              'Ticket created. We sent the password-reset link to ' +
+                created.ssprEmail.sentTo +
+                '. Check your inbox (and spam).'
+            );
+          } else {
+            alert(
+              'Ticket created, but the reset link could not be emailed: ' +
+                (created.ssprEmail.error || 'unknown error') +
+                '. You can ask IT to resend from the admin console, or fix SMTP settings on the server.'
+            );
+          }
         }
 
         titleEl.value = '';

@@ -14,7 +14,10 @@ The API is mounted at `/api/tickets`. Static files are served from `client/`.
 
 ## Password reset (SSPR link)
 
-Set `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, and optionally `RESET_ALLOWED_EMAIL_DOMAINS` in `server/.env`. Admin: **EMAIL SSPR LINK** on a ticket. API: `POST /api/tickets/:id/send-password-reset` with optional body `{ "portalUrl": "https://..." }`.
+Set `SMTP_*`, `RESET_DEFAULT_PORTAL_URL`, and optionally `RESET_ALLOWED_EMAIL_DOMAINS` in `server/.env`.
+
+- **User portal:** choose **Password or sign-in — email me the self-service reset link** when creating a ticket. The server emails the portal link to the alternate notification email if set, otherwise the work/school email. The JSON response includes `ssprEmail: { sent, sentTo?, resetUrl? }` or `{ sent: false, error }` if mail failed (ticket is still created).
+- **Admin:** **EMAIL SSPR LINK** on any ticket. API: `POST /api/tickets/:id/send-password-reset` with optional body `{ "portalUrl": "https://..." }`.
 
 ## Auto-routing & metrics
 

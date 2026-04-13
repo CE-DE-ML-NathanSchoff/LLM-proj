@@ -5,7 +5,7 @@ import {
   NotFoundError,
 } from '@anthropic-ai/sdk';
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Ticket } from '@prisma/client';
 // Note: We now import answerFollowUp too
 import { analyzeTicket, answerFollowUp } from './aiService';
 import {
@@ -22,6 +22,66 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function normalizeEmail(s: string): string {
   return s.trim().toLowerCase();
+}
+
+type SsprSendResult =
+  | { ok: true; sentTo: string; resetUrl: string; ticket: Ticket }
+  | { ok: false; error: string };
+
+/** Shared by POST / (auto-send) and POST /:id/send-password-reset (admin). */
+async function trySendSsprEmail(
+  ticketId: number,
+  portalOverride?: string
+): Promise<SsprSendResult> {
+  try {
+    const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!ticket) return { ok: false, error: 'Not found' };
+
+    const work = normalizeEmail(ticket.userEmail || '');
+    if (!work || !EMAIL_RE.test(work)) {
+      return { ok: false, error: 'Ticket has no valid userEmail' };
+    }
+
+    const to = ticket.deliveryEmail?.trim()
+      ? normalizeEmail(ticket.deliveryEmail)
+      : work;
+    if (!EMAIL_RE.test(to)) {
+      return { ok: false, error: 'Invalid deliveryEmail on ticket' };
+    }
+
+    assertEmailsAllowed(work, to);
+    const resetUrl = getPortalUrl(portalOverride);
+
+    await sendPasswordResetLink({
+      toEmail: to,
+      userName: (ticket.fullName || '').trim() || work,
+      resetUrl,
+    });
+
+    const updated = await prisma.ticket.update({
+      where: { id: ticketId },
+      data: { passwordResetSentAt: new Date(), passwordResetLastError: null },
+    });
+
+    await recordEvent(prisma, { eventType: 'sspr.email_sent', ticketId, payload: {} });
+    return { ok: true, sentTo: to, resetUrl, ticket: updated };
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    try {
+      await prisma.ticket.update({
+        where: { id: ticketId },
+        data: { passwordResetLastError: msg },
+      });
+    } catch {
+      /* ignore */
+    }
+    await recordEvent(prisma, {
+      eventType: 'sspr.email_failed',
+      ticketId,
+      payload: { error: msg.slice(0, 500) },
+    });
+    return { ok: false, error: msg };
+  }
 }
 
 // --- HELPER: Standardized Error Response ---
@@ -142,13 +202,15 @@ router.get('/metrics/summary', async (req, res) => {
 //  ACTION ROUTES
 // ==========================================
 
-// CREATE — requires fullName + userEmail (+ title); optional deliveryEmail, legacy username
+// CREATE — requires fullName + userEmail (+ title); optional deliveryEmail, legacy username, issueCategory
 router.post('/', async (req, res) => {
   try {
-    const { title, description, fullName, userEmail, deliveryEmail, username } = req.body as Record<
-      string,
-      unknown
-    >;
+    const { title, description, fullName, userEmail, deliveryEmail, username, issueCategory } =
+      req.body as Record<string, unknown>;
+
+    const rawCat =
+      typeof issueCategory === 'string' ? issueCategory.trim().toLowerCase() : '';
+    const isPasswordResetFlow = rawCat === 'password_reset';
 
     if (!title || typeof title !== 'string' || !title.trim()) {
       return res.status(400).json({ error: 'Title required' });
@@ -186,13 +248,34 @@ router.post('/', async (req, res) => {
         userEmail: emailNorm,
         deliveryEmail: delivery,
         username: handle,
+        ...(isPasswordResetFlow
+          ? {
+              issueCategory: 'password_reset',
+              routingIntent: 'password_reset',
+            }
+          : {}),
       },
     });
     await recordEvent(prisma, {
       eventType: 'ticket.created',
       ticketId: newTicket.id,
-      payload: { hasDeliveryEmail: Boolean(delivery) },
+      payload: {
+        hasDeliveryEmail: Boolean(delivery),
+        issueCategory: isPasswordResetFlow ? 'password_reset' : null,
+      },
     });
+
+    if (isPasswordResetFlow) {
+      const sspr = await trySendSsprEmail(newTicket.id);
+      const fresh = await prisma.ticket.findUnique({ where: { id: newTicket.id } });
+      return res.json({
+        ...fresh!,
+        ssprEmail: sspr.ok
+          ? { sent: true, sentTo: sspr.sentTo, resetUrl: sspr.resetUrl }
+          : { sent: false, error: sspr.error },
+      });
+    }
+
     res.json(newTicket);
   } catch (error) {
     handleError(res, error, 'Create failed');
@@ -211,55 +294,19 @@ router.post('/:id/send-password-reset', async (req, res) => {
       ? String((req.body as { portalUrl: string }).portalUrl)
       : undefined;
 
-  try {
-    const ticket = await prisma.ticket.findUnique({ where: { id } });
-    if (!ticket) return res.status(404).json({ success: false, error: 'Not found' });
-
-    const work = normalizeEmail(ticket.userEmail || '');
-    if (!work || !EMAIL_RE.test(work)) {
-      return res.status(400).json({ success: false, error: 'Ticket has no valid userEmail' });
-    }
-
-    const to = ticket.deliveryEmail?.trim()
-      ? normalizeEmail(ticket.deliveryEmail)
-      : work;
-    if (!EMAIL_RE.test(to)) {
-      return res.status(400).json({ success: false, error: 'Invalid deliveryEmail on ticket' });
-    }
-
-    assertEmailsAllowed(work, to);
-    const resetUrl = getPortalUrl(portalOverride);
-
-    await sendPasswordResetLink({
-      toEmail: to,
-      userName: (ticket.fullName || '').trim() || work,
-      resetUrl,
+  const result = await trySendSsprEmail(id, portalOverride);
+  if (result.ok) {
+    return res.json({
+      success: true,
+      sentTo: result.sentTo,
+      resetUrl: result.resetUrl,
+      ticket: result.ticket,
     });
-
-    const updated = await prisma.ticket.update({
-      where: { id },
-      data: { passwordResetSentAt: new Date(), passwordResetLastError: null },
-    });
-
-    await recordEvent(prisma, { eventType: 'sspr.email_sent', ticketId: id, payload: {} });
-    res.json({ success: true, sentTo: to, resetUrl, ticket: updated });
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    try {
-      await prisma.ticket.update({
-        where: { id },
-        data: { passwordResetLastError: msg },
-      });
-    } catch {
-      /* ignore */
-    }
-    await recordEvent(prisma, {
-      eventType: 'sspr.email_failed',
-      ticketId: id,
-      payload: { error: msg.slice(0, 500) },
-    });
-    res.status(400).json({ success: false, error: msg });
   }
+  if (result.error === 'Not found') {
+    return res.status(404).json({ success: false, error: 'Not found' });
+  }
+  return res.status(400).json({ success: false, error: result.error });
 });
 
 // ANALYZE — AI classifies routingIntent; password_reset routes to SSPR-oriented messaging or escalation
@@ -280,11 +327,14 @@ router.post('/:id/analyze', async (req, res) => {
     let aiAnalysisOut = aiResponse.analysis;
 
     if (intent === 'password_reset') {
+      const mailed = Boolean(ticket.passwordResetSentAt);
+      const ssprHint = mailed
+        ? 'If you opened this ticket as a password-reset request, check your email for the self-service link. '
+        : 'If you did not receive an email, ask IT to send the link from the admin console (EMAIL SSPR LINK). ';
       if (aiResponse.complexity === 'simple') {
         finalStatus = 'solution-proposed';
         aiSolutionOut =
-          '[Password reset — auto-routed] IT can send the official Microsoft self-service reset link from the admin console (EMAIL SSPR LINK). ' +
-          aiResponse.solution;
+          `[Password reset — auto-routed] ${ssprHint}` + aiResponse.solution;
         aiAnalysisOut =
           (aiResponse.analysis ? aiResponse.analysis + '\n\n' : '') +
           '(Intent: password_reset, simple — SSPR link email is the preferred fix when policy allows.)';

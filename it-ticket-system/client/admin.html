@@ -248,6 +248,7 @@
         <span class="user-tag">USER: ${esc(t.fullName || t.username)} · ${esc(t.userEmail || '—')}</span>
         <span class="id-tag">#${t.id} • ${new Date(t.createdAt).toLocaleDateString()}</span>
       </div>
+      ${t.issueCategory ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">issueCategory: <strong>${esc(t.issueCategory)}</strong></div>` : ''}
       ${t.routingIntent ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:6px">routingIntent: <strong>${esc(t.routingIntent)}</strong></div>` : ''}
       <h3>${t.title}</h3>
       <p>${t.description || 'No description provided.'}</p>

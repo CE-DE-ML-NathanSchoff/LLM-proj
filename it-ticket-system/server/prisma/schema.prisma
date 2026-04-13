@@ -39,6 +39,10 @@ model Ticket {
   passwordResetSentAt   DateTime?
   passwordResetLastError String?
 
+  // --- User-selected issue type at create (optional) ---
+  // e.g. "password_reset" | "general"
+  issueCategory String?
+
   // --- Auto-routing (from AI analyze) ---
   // e.g. "password_reset" | "general" | "unknown"
   routingIntent String?
