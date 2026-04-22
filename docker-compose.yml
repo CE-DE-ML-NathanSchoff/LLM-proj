@@ -1,40 +1,63 @@
-# Scaffold for containerized MCP. Claude/Cursor normally spawn MCP as a local process;
-# for Docker you attach stdio to the container or plan a future HTTP MCP transport.
-#
-# RAG index survives via the `rag-index` volume.
-#
-# Example (run interactively with stdio — needed for MCP clients):
-#   docker compose run --rm rag-kit-mcp
-#
-# For Streamable HTTP (rag-kit) outside Compose: npm run mcp:http in rag-kit/
-#   (set RAG_HTTP_HOST=0.0.0.0 only if you understand DNS rebinding / auth — use RAG_MCP_HTTP_TOKEN).
-#
+﻿# Multi-service deployment for IT ticket system + MCP HTTP services.
+# Uses local .env files per service. Copy from each package's .env.example first.
+
 services:
-  rag-kit-mcp:
+  ticket-server:
+    build:
+      context: .
+      dockerfile: it-ticket-system/server/Dockerfile
+    container_name: ticket-server
+    restart: unless-stopped
+    depends_on:
+      - mcp-password-reset-http
+      - rag-kit-http
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./it-ticket-system/server/.env
+    environment:
+      DEV_HTTP: "1"
+      PORT: "8000"
+      TICKET_USE_MCP_PASSWORD_HTTP: "1"
+      TICKET_USE_MCP_RAG_HTTP: "1"
+      MCP_PASSWORD_HTTP_URL: "http://mcp-password-reset-http:3355/mcp"
+      MCP_RAG_HTTP_URL: "http://rag-kit-http:3344/mcp"
+    volumes:
+      - ticket-db:/app/it-ticket-system/server/prisma
+
+  mcp-password-reset-http:
+    build:
+      context: ./mcp-password-reset
+      dockerfile: Dockerfile
+    container_name: mcp-password-reset-http
+    restart: unless-stopped
+    command: ["node", "dist/http.js"]
+    ports:
+      - "3355:3355"
+    env_file:
+      - ./mcp-password-reset/.env
+    environment:
+      MCP_PASSWORD_HTTP_HOST: "0.0.0.0"
+      MCP_PASSWORD_HTTP_PORT: "3355"
+
+  rag-kit-http:
     build:
       context: ./rag-kit
       dockerfile: Dockerfile
-    stdin_open: true
-    tty: false
+    container_name: rag-kit-http
+    restart: unless-stopped
+    command: ["node", "dist/mcp/http.js"]
+    ports:
+      - "3344:3344"
+    env_file:
+      - ./rag-kit/.env
     environment:
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY in .env or shell}
-      RAG_INDEX_PATH: /data/rag-index.json
-      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      RAG_HTTP_HOST: "0.0.0.0"
+      RAG_HTTP_PORT: "3344"
+      RAG_INDEX_PATH: "/data/index.json"
     volumes:
       - rag-index:/data
 
-  # Uncomment when ready; image is large (Chromium + Playwright).
-  # password-reset-mcp:
-  #   build:
-  #     context: ./mcp-password-reset
-  #     dockerfile: Dockerfile
-  #   stdin_open: true
-  #   environment:
-  #     SMTP_HOST: ${SMTP_HOST}
-  #     SMTP_PORT: ${SMTP_PORT:-587}
-  #     SMTP_USER: ${SMTP_USER}
-  #     SMTP_PASS: ${SMTP_PASS}
-  #     SMTP_FROM: ${SMTP_FROM}
-
 volumes:
+  ticket-db:
   rag-index:

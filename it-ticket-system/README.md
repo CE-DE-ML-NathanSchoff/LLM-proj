@@ -138,4 +138,10 @@ If HTTP retrieval fails, the server falls back to in-process **`rag-kit/retrieve
 - Broader **integration tests** (API + optional mocked SMTP).
 - **Rate limiting** on ticket creation and sensitive routes.
 
+---
+
+## Deployment
+
+For containerized deployment to a fresh device, use the root runbook at `../DEPLOY.md` plus `../docker-compose.yml`.
+
 Branch: **`ticket-merge`** in the monorepo (`mcp-password-reset/`, `rag-kit/` alongside `it-ticket-system/`).

@@ -53,7 +53,11 @@ This repo includes `.gitattributes` so text files normalize to LF on checkout (h
 
 ## Docker
 
-See `docker-compose.yml` and per-package `Dockerfile` if you prefer containerized runs.
+For fresh-machine deployment (copy env files, `docker compose up -d --build`, verification, troubleshooting), use:
+
+- `DEPLOY.md` (primary runbook)
+- `docker-compose.yml` (services)
+- per-service Dockerfiles under `it-ticket-system/server/`, `mcp-password-reset/`, and `rag-kit/`
 
 ## Remote
 
