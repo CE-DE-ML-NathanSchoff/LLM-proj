@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ADMIN CONSOLE | IT OPS</title>
+  <style>
+    /* --- ADMIN THEME: Dark, Data-Dense, High Contrast --- */
+    :root {
+      --bg: #111827; --panel: #1f2937; --border: #374151;
+      --text: #f3f4f6; --text-muted: #9ca3af;
+      --accent: #3b82f6; /* Blue */
+      --danger: #ef4444; --success: #10b981; --warn: #f59e0b;
+      --code-bg: #111;
+    }
+
+    body {
+      font-family: "Menlo", "Monaco", "Courier New", monospace; /* Monospace for Admin feel */
+      background: var(--bg); color: var(--text);
+      margin: 0; display: flex; height: 100vh; overflow: hidden;
+    }
+
+    /* Sidebar Navigation */
+    .sidebar {
+      width: 260px; background: #0f1116; border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; padding: 1rem; flex-shrink: 0;
+    }
+    .brand {
+      color: var(--accent); font-size: 1.2rem; font-weight: bold;
+      margin-bottom: 2rem; letter-spacing: 1px; border-bottom: 1px solid var(--border);
+      padding-bottom: 1rem;
+    }
+    .nav-item {
+      padding: 12px 15px; margin-bottom: 5px; cursor: pointer;
+      border-radius: 4px; color: var(--text-muted); transition: all 0.2s;
+      display: flex; justify-content: space-between;
+    }
+    .nav-item:hover { background: var(--panel); color: white; }
+    .nav-item.active { background: var(--accent); color: white; font-weight: bold; }
+    .nav-badge { background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 10px; font-size: 0.8rem; }
+
+    /* Main Content Area */
+    .main { flex-grow: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .top-bar {
+      padding: 1rem 2rem; border-bottom: 1px solid var(--border); background: var(--panel);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .view-title { font-size: 1.5rem; font-weight: bold; }
+    .refresh-btn {
+      background: transparent; border: 1px solid var(--border); color: var(--text);
+      padding: 6px 12px; cursor: pointer; font-family: inherit;
+    }
+    .refresh-btn:hover { background: var(--border); }
+
+    /* Grid Layout */
+    .content-area { padding: 2rem; overflow-y: auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(450px, 1fr)); gap: 1.5rem; }
+
+    /* Ticket Card */
+    .ticket {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+      padding: 1.5rem; display: flex; flex-direction: column;
+    }
+    .ticket-meta {
+      display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted);
+      border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 10px;
+    }
+    .user-tag { color: var(--accent); font-weight: bold; }
+    .id-tag { font-family: monospace; opacity: 0.7; }
+
+    .ticket h3 { margin: 0 0 10px 0; font-size: 1.1rem; color: white; }
+    .ticket p { color: #d1d5db; font-size: 0.9rem; margin-bottom: 1rem; line-height: 1.5; }
+
+    /* AI Analysis Box (Admin Context) */
+    .ai-context {
+      background: var(--code-bg); border-left: 3px solid var(--warn);
+      padding: 10px; margin-bottom: 1rem; font-size: 0.85rem; color: #e5e7eb;
+    }
+    .ai-label { color: var(--warn); font-weight: bold; display: block; margin-bottom: 4px; }
+
+    /* Actions */
+    .actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--border); padding-top: 15px; }
+    button {
+      flex: 1; padding: 8px; border: none; border-radius: 4px; cursor: pointer;
+      font-weight: bold; font-family: inherit; text-transform: uppercase; font-size: 0.8rem;
+    }
+    .btn-solve { background: var(--success); color: #000; }
+    .btn-trash { background: var(--danger); color: #fff; }
+    .btn-restore { background: var(--warn); color: #000; }
+    .btn-sspr { background: var(--accent); color: #fff; }
+    .btn-solve:hover { opacity: 0.9; }
+
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="brand">// ADMIN_CONSOLE</div>
+    <div class="nav-item active" onclick="switchView('escalated')">
+      <span>⚠ ESCALATED</span> <span id="count-escalated" class="nav-badge">-</span>
+    </div>
+    <div class="nav-item" onclick="switchView('current')">
+      <span>◎ OPEN / ALL</span> <span id="count-current" class="nav-badge">-</span>
+    </div>
+    <div class="nav-item" onclick="switchView('completed')">
+      <span>✔ RESOLVED</span> <span id="count-completed" class="nav-badge">-</span>
+    </div>
+    <div class="nav-item" onclick="switchView('deleted')">
+      <span>🗑 TRASH BIN</span> <span id="count-deleted" class="nav-badge">-</span>
+    </div>
+  </div>
+
+  <!-- Main Area -->
+  <div class="main">
+    <div class="top-bar">
+      <div class="view-title" id="page-title">ESCALATED TICKETS</div>
+      <button class="refresh-btn" onclick="refresh()">⟳ REFRESH DATA</button>
+    </div>
+    
+    <div class="content-area">
+      <div id="ticket-grid" class="grid">
+        <!-- Tickets load here -->
+      </div>
+    </div>
+  </div>
+
+<script>
+  const API_URL = '/api/tickets';
+  let currentView = 'escalated';
+
+  // --- 1. Navigation Logic ---
+  async function switchView(view) {
+    currentView = view;
+    
+    // Update UI Tabs
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    // Simple way to highlight clicked tab based on text match (robust enough for this)
+    const items = document.querySelectorAll('.nav-item');
+    if(view === 'escalated') items[0].classList.add('active');
+    if(view === 'current') items[1].classList.add('active');
+    if(view === 'completed') items[2].classList.add('active');
+    if(view === 'deleted') items[3].classList.add('active');
+
+    document.getElementById('page-title').textContent = view.toUpperCase() + " TICKETS";
+    
+    await loadTickets();
+  }
+
+  // --- 2. Data Fetching ---
+  async function refresh() {
+    await loadTickets();
+    updateCounts();
+  }
+
+  async function loadTickets() {
+    const grid = document.getElementById('ticket-grid');
+    grid.innerHTML = '<p style="color:#666">Fetching records...</p>';
+
+    try {
+      // Fetch based on view. Admin views don't use ?username filter.
+      const res = await fetch(`${API_URL}/${currentView}`);
+      const tickets = await res.json();
+      
+      grid.innerHTML = '';
+      if (tickets.length === 0) {
+        grid.innerHTML = '<p style="color:#666">No records found in this queue.</p>';
+        return;
+      }
+
+      tickets.forEach(t => grid.appendChild(renderTicket(t)));
+    } catch (e) {
+      grid.innerHTML = `<p style="color:red">Connection Error: ${e.message}</p>`;
+    }
+  }
+
+  // Optional: Update sidebar counts
+  async function updateCounts() {
+    const endpoints = ['escalated', 'current', 'completed', 'deleted'];
+    for (let ep of endpoints) {
+      try {
+        const res = await fetch(`${API_URL}/${ep}`);
+        const data = await res.json();
+        document.getElementById(`count-${ep}`).textContent = data.length;
+      } catch(e) {}
+    }
+  }
+
+  function esc(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // --- 3. Render Logic ---
+  function renderTicket(t) {
+    const div = document.createElement('div');
+    div.className = 'ticket';
+    
+    // Show AI context if available (Crucial for Escalated tickets)
+    let aiBlock = '';
+    if (t.aiAnalysis) {
+      aiBlock = `
+        <div class="ai-context">
+          <span class="ai-label">AI TECHNICAL NOTE:</span>
+          ${t.aiAnalysis}
+        </div>
+      `;
+    } else if (t.aiSolution) {
+       // Show solution if no specific analysis exists
+       aiBlock = `
+        <div class="ai-context" style="border-left-color:var(--accent)">
+          <span class="ai-label" style="color:var(--accent)">AI SUGGESTED FIX:</span>
+          ${t.aiSolution.substring(0, 150)}...
+        </div>
+      `;
+    }
+
+    // Determine Buttons based on View
+    let buttons = '';
+    if (currentView === 'deleted') {
+      buttons = `<button class="btn-restore" onclick="perform(${t.id}, 'reopen')">RESTORE TICKET</button>`;
+    } else if (currentView === 'completed') {
+      buttons = `<button class="btn-restore" onclick="perform(${t.id}, 'reopen')">RE-OPEN</button>`;
+    } else {
+      const ssprBtn = t.userEmail
+        ? `<button type="button" class="btn-sspr" onclick="sendSsprLink(${t.id})">EMAIL SSPR LINK</button>`
+        : '';
+      buttons = `
+        <button type="button" class="btn-solve" onclick="perform(${t.id}, 'complete')">RESOLVE</button>
+        ${ssprBtn}
+        <button type="button" class="btn-trash" onclick="perform(${t.id}, 'delete')">TRASH</button>
+      `;
+    }
+
+    let ssprMeta = '';
+    if (t.passwordResetSentAt) {
+      ssprMeta += `<div style="font-size:0.75rem;color:var(--text-muted);margin:6px 0 0 0">SSPR link emailed: ${esc(new Date(t.passwordResetSentAt).toLocaleString())}</div>`;
+    }
+    if (t.passwordResetLastError) {
+      ssprMeta += `<div style="font-size:0.75rem;color:var(--danger);margin-top:4px">SSPR last error: ${esc(t.passwordResetLastError)}</div>`;
+    }
+
+    div.innerHTML = `
+      <div class="ticket-meta">
+        <span class="user-tag">USER: ${esc(t.fullName || t.username)} · ${esc(t.userEmail || '—')}</span>
+        <span class="id-tag">#${t.id} • ${new Date(t.createdAt).toLocaleDateString()}</span>
+      </div>
+      ${t.issueCategory ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">issueCategory: <strong>${esc(t.issueCategory)}</strong></div>` : ''}
+      ${t.routingIntent ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:6px">routingIntent: <strong>${esc(t.routingIntent)}</strong></div>` : ''}
+      <h3>${t.title}</h3>
+      <p>${t.description || 'No description provided.'}</p>
+      ${aiBlock}
+      ${ssprMeta}
+      <div class="actions">${buttons}</div>
+    `;
+    return div;
+  }
+
+  async function sendSsprLink(id) {
+    if (!confirm('Send Microsoft password-reset portal link to delivery email if set, otherwise work email?')) return;
+    try {
+      const res = await fetch(`${API_URL}/${id}/send-password-reset`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      alert('Sent to ' + (data.sentTo || 'recipient'));
+      refresh();
+    } catch (e) {
+      alert('SSPR email failed: ' + e.message);
+    }
+  }
+
+  // --- 4. Actions ---
+  async function perform(id, action) {
+    let method = 'PUT';
+    let url = `${API_URL}/${id}/${action}`;
+    
+    // Handle Soft Delete specifically (DELETE method)
+    if (action === 'delete') {
+      if (!confirm('Move to Trash?')) return;
+      method = 'DELETE';
+      url = `${API_URL}/${id}`; // Soft delete endpoint
+    }
+
+    try {
+      await fetch(url, { method: method });
+      refresh(); // Reload data
+    } catch (e) { alert('Action failed'); }
+  }
+
+  // Initialize
+  refresh();
+  // Auto-refresh every 30 seconds (Real-time feel)
+  setInterval(refresh, 30000);
+
+</script>
+</body>
+</html>

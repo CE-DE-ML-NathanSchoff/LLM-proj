@@ -1,0 +1,1 @@
+This folder is optional. The **Git repository root** for LLM-proj is the parent directory (`..`), not `mcptester`. Add the parent folder to Cursor’s workspace to work on `rag-kit/`, `mcp-password-reset/`, and `it-ticket-system/`.

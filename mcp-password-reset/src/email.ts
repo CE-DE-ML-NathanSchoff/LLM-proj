@@ -9,28 +9,68 @@ export interface EmailConfig {
   fromAddress: string;
 }
 
+function useGmailSmtp(): boolean {
+  const svc = process.env.SMTP_SERVICE?.trim().toLowerCase();
+  if (svc === "gmail" || svc === "google") return true;
+  const host = (process.env.SMTP_HOST ?? "").trim().toLowerCase();
+  return host === "smtp.gmail.com" || host.endsWith(".gmail.com");
+}
+
+/** Same rules as the IT ticket server: set `SMTP_SERVICE=gmail` and use a Google App Password. */
+export function loadEmailConfigFromEnv(): EmailConfig {
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS?.trim();
+  if (!user || !pass) throw new Error("SMTP_USER and SMTP_PASS are required");
+  if (useGmailSmtp()) {
+    return {
+      host: "smtp.gmail.com",
+      port: 587,
+      secure: false,
+      user,
+      pass,
+      fromAddress: process.env.SMTP_FROM?.trim() || user,
+    };
+  }
+  return {
+    host: process.env.SMTP_HOST ?? "smtp.office365.com",
+    port: parseInt(process.env.SMTP_PORT ?? "587", 10),
+    secure: process.env.SMTP_SECURE === "true",
+    user,
+    pass,
+    fromAddress: process.env.SMTP_FROM?.trim() || user,
+  };
+}
+
+function createTransporter(config: EmailConfig) {
+  if (useGmailSmtp() || config.host.toLowerCase() === "smtp.gmail.com") {
+    return nodemailer.createTransport({
+      service: "gmail",
+      auth: { user: config.user, pass: config.pass },
+    });
+  }
+  return nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    auth: { user: config.user, pass: config.pass },
+  });
+}
+
 export interface SendResetEmailOptions {
   toEmail: string;
   userName: string;
   resetUrl: string;
-  config: EmailConfig;
+  /** If omitted, reads SMTP_* from the environment (recommended). */
+  config?: EmailConfig;
 }
 
 /**
  * Sends the Microsoft password reset URL to the specified email address.
  */
 export async function sendResetEmail(options: SendResetEmailOptions): Promise<void> {
-  const { toEmail, userName, resetUrl, config } = options;
-
-  const transporter = nodemailer.createTransport({
-    host: config.host,
-    port: config.port,
-    secure: config.secure,
-    auth: {
-      user: config.user,
-      pass: config.pass,
-    },
-  });
+  const { toEmail, userName, resetUrl } = options;
+  const config = options.config ?? loadEmailConfigFromEnv();
+  const transporter = createTransporter(config);
 
   await transporter.sendMail({
     from: `"IT Help Desk" <${config.fromAddress}>`,

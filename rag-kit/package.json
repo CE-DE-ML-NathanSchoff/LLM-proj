@@ -5,6 +5,10 @@
   "type": "module",
   "description": "Minimal RAG building blocks + optional MCP retrieval server",
   "main": "dist/rag.js",
+  "exports": {
+    ".": "./dist/rag.js",
+    "./retrieve-loader": "./dist/retrieveLoader.js"
+  },
   "scripts": {
     "build": "tsc",
     "mcp": "node dist/mcp/index.js",
@@ -13,6 +17,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
+    "dotenv": "^16.6.1",
     "express": "^5.0.1",
     "nodemailer": "^8.0.4",
     "zod": "^3.23.8"

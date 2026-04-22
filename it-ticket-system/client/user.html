@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My IT Support Portal</title>
+  <style>
+    /* --- User Theme --- */
+    :root {
+      --bg-body: #f4f6f8; --bg-card: #ffffff;
+      --text-primary: #1a1a1a; --text-secondary: #595959;
+      --border: #dfe3e8;
+      --accent-primary: #212121; --accent-hover: #404040;
+      --ai-color: #6200ea; --ai-bg: #f3e5f5;
+      --success: #2e7d32; --danger: #d32f2f; --warning: #ef6c00;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-body); color: var(--text-primary);
+      margin: 0; padding: 2rem; line-height: 1.5;
+    }
+
+    .container { max-width: 800px; margin: 0 auto; }
+
+    /* Header */
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; }
+    h1 { margin: 0; font-size: 1.8rem; letter-spacing: -0.5px; }
+    
+    .btn-refresh { background: white; border: 1px solid var(--border); color: var(--text-primary); padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .btn-refresh:hover { background: #f0f0f0; }
+    .user-badge { background: var(--ai-bg); color: var(--ai-color); padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; margin-left: 10px; }
+
+    /* Forms */
+    .card-form { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .form-group { margin-bottom: 1rem; }
+    label { display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.9rem; }
+    input[type="text"], input[type="email"], textarea, select { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 1rem; box-sizing: border-box; font-family: inherit; background: #fff; }
+    .btn-primary { background: var(--accent-primary); color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    /* Ticket Cards */
+    .ticket { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; display: flex; flex-direction: column; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    .ticket-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.5rem; }
+    .ticket h3 { margin: 0; font-size: 1.1rem; }
+    .status-badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; background: #e3f2fd; color: #1565c0; text-transform: uppercase; font-weight: 700; }
+    
+    /* AI & Followup */
+    .ai-box { background: #fafafa; border: 1px solid #eaeaea; border-left: 4px solid var(--ai-color); border-radius: 4px; margin: 1rem 0; padding: 1rem; }
+    .ai-title { color: var(--ai-color); font-weight: 700; margin-bottom: 0.5rem; }
+    .ai-text { white-space: pre-wrap; font-size: 0.95rem; line-height: 1.6; }
+    
+    .followup-section { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+    .followup-history { background: #f3e5f5; padding: 10px; border-radius: 4px; font-size: 0.9rem; margin-top: 5px; }
+    
+    /* Actions */
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1rem; }
+    .btn-sm { border: none; border-radius: 4px; padding: 6px 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer; color: white; }
+    .btn-ai { background: var(--ai-color); }
+    .btn-danger { background: var(--danger); }
+    .btn-success { background: var(--success); }
+    .btn-warn { background: var(--warning); }
+    .btn-ghost { background: white; color: var(--text-secondary); border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="header">
+      <h1>IT Support <span id="user-badge" class="user-badge">Guest</span></h1>
+      <button class="btn-refresh" onclick="refreshAllTickets()"><span>⟳</span> Refresh</button>
+    </div>
+
+    <!-- Create Form -->
+    <div class="card-form">
+      <h3 style="margin-top:0">Create Ticket</h3>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:0">Your work/school email is used to match tickets to you.</p>
+      <form id="create-form">
+        <div class="form-group">
+          <label>Full name</label>
+          <input type="text" id="input-fullname" placeholder="Jane Doe" required autocomplete="name">
+        </div>
+        <div class="form-group">
+          <label>Work / school email</label>
+          <input type="email" id="input-useremail" placeholder="you@school.edu" required autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label>Alternate email for notifications <span style="font-weight:400;color:#888">(optional)</span></label>
+          <input type="email" id="input-deliveryemail" placeholder="personal email if different" autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label>What do you need?</label>
+          <select id="input-issue-category" aria-label="Issue type">
+            <option value="general">General IT request</option>
+            <option value="password_reset">Password or sign-in — email me the self-service reset link</option>
+          </select>
+          <p id="issue-category-hint" style="display:none;color:var(--text-secondary);font-size:0.85rem;margin:6px 0 0 0">We will email the official password-reset page link to your notification email if set, otherwise your work/school email.</p>
+        </div>
+        <div class="form-group">
+          <label>Issue title</label>
+          <input type="text" id="input-title" placeholder="e.g. Cannot connect to VPN" required>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea id="input-desc" rows="3" placeholder="What happened? What have you tried?"></textarea>
+        </div>
+        <button type="submit" class="btn-primary">Submit Ticket</button>
+      </form>
+    </div>
+
+    <div id="ticket-list"></div>
+  </div>
+
+  <script>
+    const API_URL = '/api/tickets';
+    const LS_PROFILE = 'ticket_profile_v1';
+
+    function loadProfile() {
+      try {
+        const raw = localStorage.getItem(LS_PROFILE);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveProfile(p) {
+      localStorage.setItem(LS_PROFILE, JSON.stringify(p));
+    }
+
+    // 1. Identity — restore into form fields
+    const profile = loadProfile();
+    const fullNameEl = document.getElementById('input-fullname');
+    const userEmailEl = document.getElementById('input-useremail');
+    const deliveryEmailEl = document.getElementById('input-deliveryemail');
+    const issueCategoryEl = document.getElementById('input-issue-category');
+    const issueCategoryHint = document.getElementById('issue-category-hint');
+    if (profile.fullName) fullNameEl.value = profile.fullName;
+    if (profile.userEmail) userEmailEl.value = profile.userEmail;
+    if (profile.deliveryEmail) deliveryEmailEl.value = profile.deliveryEmail;
+    if (profile.issueCategory === 'password_reset' || profile.issueCategory === 'general') {
+      issueCategoryEl.value = profile.issueCategory;
+    }
+
+    function syncIssueCategoryHint() {
+      const pr = issueCategoryEl.value === 'password_reset';
+      issueCategoryHint.style.display = pr ? 'block' : 'none';
+    }
+    issueCategoryEl.addEventListener('change', () => {
+      syncIssueCategoryHint();
+      const titleEl = document.getElementById('input-title');
+      if (issueCategoryEl.value === 'password_reset' && !titleEl.value.trim()) {
+        titleEl.value = 'Password reset request';
+      }
+      saveProfile({
+        fullName: fullNameEl.value.trim(),
+        userEmail: userEmailEl.value.trim(),
+        deliveryEmail: deliveryEmailEl.value.trim(),
+        issueCategory: issueCategoryEl.value,
+      });
+    });
+    syncIssueCategoryHint();
+
+    function currentUserEmail() {
+      return (userEmailEl.value || '').trim().toLowerCase();
+    }
+
+    function updateBadge() {
+      const em = currentUserEmail();
+      document.getElementById('user-badge').textContent = em || 'Set your email below';
+    }
+    [fullNameEl, userEmailEl, deliveryEmailEl].forEach((el) =>
+      el.addEventListener('input', () => {
+        saveProfile({
+          fullName: fullNameEl.value.trim(),
+          userEmail: userEmailEl.value.trim(),
+          deliveryEmail: deliveryEmailEl.value.trim(),
+          issueCategory: issueCategoryEl.value,
+        });
+        updateBadge();
+      })
+    );
+    updateBadge();
+
+    // 2. Fetch Logic
+    async function refreshAllTickets() {
+      const container = document.getElementById('ticket-list');
+      container.innerHTML = '<p style="color:#888">Loading...</p>';
+
+      const em = currentUserEmail();
+      if (!em) {
+        container.innerHTML = '<p style="color:#888">Enter your work/school email above to see your tickets.</p>';
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/current?userEmail=${encodeURIComponent(em)}`);
+        const data = await res.json();
+        
+        container.innerHTML = '';
+        // Filter out deleted tickets
+        const visible = data.filter(t => t.status !== 'deleted');
+        
+        if (visible.length === 0) {
+          container.innerHTML = '<p style="color:#888">No open tickets found.</p>';
+          return;
+        }
+        visible.forEach(t => container.appendChild(renderTicket(t)));
+      } catch (e) { 
+        console.error(e); 
+        container.innerHTML = '<p style="color:red">Error loading tickets.</p>'; 
+      }
+    }
+
+    // 3. Render Logic
+    function renderTicket(t) {
+      const div = document.createElement('div');
+      div.className = 'ticket';
+      div.id = `ticket-${t.id}`;
+
+      let statusText = t.status.toUpperCase();
+      if(t.status === 'solution-proposed') statusText = "AI ANSWER READY";
+      if(t.status === 'escalated') statusText = "SENT TO ADMIN";
+
+      let aiSection = '';
+      let actions = '';
+
+      // AI & Follow Up UI
+      if (t.status === 'solution-proposed' && t.aiSolution) {
+        let followUpHtml = '';
+        if (t.aiFollowUpQuestion) {
+           followUpHtml = `
+            <div class="followup-section">
+              <strong>Your Question:</strong> "<em>${t.aiFollowUpQuestion}</em>"
+              <div class="followup-history"><strong>AI Answer:</strong><br>${t.aiFollowUpAnswer}</div>
+            </div>`;
+        } else {
+           followUpHtml = `
+            <div class="followup-section">
+              <div style="display:flex; gap:5px;">
+                <input type="text" id="q-${t.id}" placeholder="Ask clarification (1 allowed)..." style="margin:0">
+                <button class="btn-sm btn-ai" onclick="askFollowUp(${t.id})">Ask</button>
+              </div>
+            </div>`;
+        }
+
+        aiSection = `
+          <div class="ai-box">
+            <div class="ai-title">✨ AI Suggested Solution</div>
+            <div class="ai-text">${t.aiSolution}</div>
+            ${followUpHtml}
+          </div>`;
+          
+        actions = `
+          <button class="btn-sm btn-success" onclick="complete(${t.id})">It Worked</button>
+          <button class="btn-sm btn-warn" onclick="escalate(${t.id})">Didn't Work (Escalate)</button>
+          <button class="btn-sm btn-danger" onclick="softDelete(${t.id})">Delete</button>
+        `;
+      } 
+      else if (t.status === 'open') {
+        actions = `
+          <button class="btn-sm btn-ai" onclick="analyze(${t.id})">Analyze with AI</button>
+          <button class="btn-sm btn-danger" onclick="softDelete(${t.id})">Delete</button>
+        `;
+      }
+      else if (t.status === 'analyzing') {
+        actions = `<button class="btn-sm btn-ghost" disabled>Thinking...</button>`;
+      }
+
+      const intentChip =
+        t.routingIntent === 'password_reset'
+          ? '<span class="status-badge" style="background:#fff8e1;color:#e65100;font-size:0.7rem">PASSWORD RESET</span>'
+          : '';
+
+      div.innerHTML = `
+        <div class="ticket-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
+          <h3 style="margin:0;flex:1;min-width:120px">${t.title}</h3>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${intentChip}<span class="status-badge">${statusText}</span></div>
+        </div>
+        <p style="color:#555; margin-top:0;">${t.description || ''}</p>
+        ${aiSection}
+        <div class="actions">${actions}</div>
+      `;
+      return div;
+    }
+
+    // 4. Actions
+    document.getElementById('create-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const titleEl = document.getElementById('input-title');
+      const descEl = document.getElementById('input-desc');
+      const issueCat = issueCategoryEl.value;
+
+      const fullName = fullNameEl.value.trim();
+      const userEmail = userEmailEl.value.trim();
+      const deliveryEmail = deliveryEmailEl.value.trim();
+
+      if (!fullName || !userEmail) {
+        alert('Please enter your full name and work/school email.');
+        return;
+      }
+
+      saveProfile({ fullName, userEmail, deliveryEmail, issueCategory: issueCat });
+      updateBadge();
+
+      const payload = {
+        title: titleEl.value.trim(),
+        description: descEl.value,
+        fullName,
+        userEmail,
+        ...(deliveryEmail ? { deliveryEmail } : {}),
+        ...(issueCat === 'password_reset' ? { issueCategory: 'password_reset' } : {}),
+      };
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          let msg = await res.text();
+          try {
+            const j = JSON.parse(msg);
+            if (j.error) msg = j.error;
+          } catch {}
+          throw new Error(msg);
+        }
+
+        const created = await res.json();
+        if (created.ssprEmail) {
+          if (created.ssprEmail.sent) {
+            alert(
+              'Ticket created. We sent the password-reset link to ' +
+                created.ssprEmail.sentTo +
+                '. Check your inbox (and spam).'
+            );
+          } else {
+            alert(
+              'Ticket created, but the reset link could not be emailed: ' +
+                (created.ssprEmail.error || 'unknown error') +
+                '. You can ask IT to resend from the admin console, or fix SMTP settings on the server.'
+            );
+          }
+        }
+
+        titleEl.value = '';
+        descEl.value = '';
+        refreshAllTickets();
+        
+      } catch (err) {
+        console.error(err);
+        alert("Failed to create ticket: " + err.message);
+      }
+    });
+
+    async function analyze(id) {
+      const btn = document.querySelector(`#ticket-${id} .btn-ai`);
+      if(btn) { btn.textContent = 'Thinking...'; btn.disabled = true; }
+      try { await fetch(`${API_URL}/${id}/analyze`, { method: 'POST' }); refreshAllTickets(); }
+      catch(e) { alert('Analysis Failed'); }
+    }
+
+    async function askFollowUp(id) {
+      const input = document.getElementById(`q-${id}`);
+      const question = input.value;
+      if(!question) return;
+      input.disabled = true; input.value = "Asking...";
+      try {
+        await fetch(`${API_URL}/${id}/followup`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ question })
+        });
+        refreshAllTickets();
+      } catch(e) { alert("Error asking question"); }
+    }
+
+    async function escalate(id) {
+      if(confirm("Send to human agent? It will disappear from your view.")) {
+        await fetch(`${API_URL}/${id}/escalate`, { method: 'PUT' });
+        refreshAllTickets();
+      }
+    }
+
+    async function softDelete(id) {
+      if(confirm("Delete this ticket?")) {
+        await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+        refreshAllTickets();
+      }
+    }
+    
+    async function complete(id) {
+      await fetch(`${API_URL}/${id}/complete`, { method: 'PUT' });
+      refreshAllTickets();
+    }
+
+    // Start
+    refreshAllTickets();
+  </script>
+</body>
+</html>

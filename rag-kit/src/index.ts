@@ -7,3 +7,9 @@ export { ingestDocuments, retrieveContext } from "./rag.js";
 export type { IngestDocument, IngestOptions, RagQueryResult } from "./rag.js";
 export { loadIndexFile, saveIndexFile } from "./persist.js";
 export type { PersistedIndexFile } from "./persist.js";
+export {
+  retrieveUniversityContext,
+  resetRagStoreCache,
+  defaultRagIndexPath,
+} from "./retrieveLoader.js";
+export type { UniversityRetrieveResult } from "./retrieveLoader.js";

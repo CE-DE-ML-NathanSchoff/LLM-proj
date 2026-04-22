@@ -1,0 +1,62 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Ticket {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  
+  // --- Identity (user portal) ---
+  username       String  @default("Anonymous") // Legacy / display handle; new tickets mirror userEmail
+  fullName       String  @default("")
+  userEmail      String  @default("") // Work/school email (UPN); required on new creates via API
+  deliveryEmail  String? // Optional: where to send notifications (e.g. password-reset link)
+
+  // --- Status Logic ---
+  // 'open'             -> Created
+  // 'analyzing'        -> AI is thinking
+  // 'solution-proposed'-> AI answered, waiting for user
+  // 'escalated'        -> User pushed to human (User can't see)
+  // 'completed'        -> Done
+  // 'deleted'          -> User deleted (User can't see, Admin sees in trash)
+  status      String   @default("open")
+  
+  // --- AI Data ---
+  aiSolution  String?
+  aiAnalysis  String?
+  
+  // --- NEW: Follow-Up Memory ---
+  aiFollowUpQuestion String? // The user's one clarification question
+  aiFollowUpAnswer   String? // The AI's response
+
+  // --- Password reset (SSPR link email) ---
+  passwordResetSentAt   DateTime?
+  passwordResetLastError String?
+
+  // --- User-selected issue type at create (optional) ---
+  // e.g. "password_reset" | "general"
+  issueCategory String?
+
+  // --- Auto-routing (from AI analyze) ---
+  // e.g. "password_reset" | "general" | "unknown"
+  routingIntent String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// Append-only metrics for dashboards / research (no PII in payload by convention).
+model AnalyticsEvent {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  eventType String
+  ticketId  Int?
+  /// JSON string (SQLite-friendly); parse in exporters / dashboards.
+  payload   String?
+}

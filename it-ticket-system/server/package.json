@@ -1,0 +1,40 @@
+{
+  "name": "server",
+  "version": "1.0.0",
+  "description": "CRUD server for tickets",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "nodemon --exec \"ts-node --files\" src/index.ts",
+    "start": "ts-node --files src/index.ts",
+    "db:push": "prisma migrate deploy && prisma generate",
+    "test:smoke": "node scripts/smoke.mjs",
+    "test:db": "prisma validate",
+    "build:mcp": "npm run build --prefix ../../mcp-password-reset",
+    "build:rag": "npm run build --prefix ../../rag-kit",
+    "build:libs": "npm run build:mcp && npm run build:rag",
+    "postinstall": "npm run build:libs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.69.0",
+    "@prisma/client": "^5.17.0",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "mcp-password-reset": "file:../../mcp-password-reset",
+    "rag-kit": "file:../../rag-kit",
+    "nodemailer": "^6.9.16"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^6.4.17",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.14.9",
+    "dotenv": "^17.2.3",
+    "nodemon": "^3.1.4",
+    "prisma": "^5.17.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.3"
+  }
+}

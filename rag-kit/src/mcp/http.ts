@@ -4,15 +4,21 @@
  * Optional auth: RAG_MCP_HTTP_TOKEN — require Authorization: Bearer <token>.
  *
  * Clients point at: http://<host>:<port>/mcp
+ *
+ * Loads `rag-kit/.env` (package root) so index paths and tokens can be set without shell exports.
  */
-
+import { config as loadEnv } from "dotenv";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
 import type { Request, Response } from "express";
-
 import { registerRagKitHandlers } from "./register.js";
 import * as storeState from "./store-state.js";
+
+const __httpDir = dirname(fileURLToPath(import.meta.url));
+loadEnv({ path: join(__httpDir, "..", "..", ".env") });
 
 async function main() {
   await storeState.initStoreFromDisk();
