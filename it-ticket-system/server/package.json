@@ -4,13 +4,15 @@
   "description": "CRUD server for tickets",
   "main": "src/index.ts",
   "scripts": {
-    "dev": "nodemon src/index.ts",
-    "start": "ts-node src/index.ts",
+    "dev": "nodemon --exec \"ts-node --files\" src/index.ts",
+    "start": "ts-node --files src/index.ts",
     "db:push": "prisma migrate deploy && prisma generate",
     "test:smoke": "node scripts/smoke.mjs",
     "test:db": "prisma validate",
     "build:mcp": "npm run build --prefix ../../mcp-password-reset",
-    "postinstall": "npm run build:mcp"
+    "build:rag": "npm run build --prefix ../../rag-kit",
+    "build:libs": "npm run build:mcp && npm run build:rag",
+    "postinstall": "npm run build:libs"
   },
   "keywords": [],
   "author": "",
@@ -21,6 +23,7 @@
     "cors": "^2.8.5",
     "express": "^4.19.2",
     "mcp-password-reset": "file:../../mcp-password-reset",
+    "rag-kit": "file:../../rag-kit",
     "nodemailer": "^6.9.16"
   },
   "devDependencies": {

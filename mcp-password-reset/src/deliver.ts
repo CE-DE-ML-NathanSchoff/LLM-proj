@@ -29,8 +29,15 @@ function getHeadlessMode(): boolean {
   return process.env.RESET_HEADLESS !== "false";
 }
 
+/**
+ * When unset, default to link-only (email portal URL, no Playwright).
+ * Set `RESET_LINK_ONLY=false` (or `0` / `no`) to enable browser automation for SSPR.
+ */
 export function isLinkOnlyMode(): boolean {
-  const v = process.env.RESET_LINK_ONLY?.trim().toLowerCase();
+  const raw = process.env.RESET_LINK_ONLY?.trim();
+  if (raw === undefined || raw === "") return true;
+  const v = raw.toLowerCase();
+  if (v === "false" || v === "0" || v === "no") return false;
   return v === "true" || v === "1" || v === "yes";
 }
 
@@ -132,7 +139,7 @@ export async function deliverPasswordReset(
       return {
         success: false,
         error:
-          "Link-only mode (RESET_LINK_ONLY=true): provide tenantSsprUrl or set RESET_DEFAULT_PORTAL_URL in env.",
+          "Link-only mode: provide tenantSsprUrl or set RESET_DEFAULT_PORTAL_URL in env.",
         phase: "validation",
       };
     }
@@ -177,7 +184,7 @@ export async function deliverPasswordReset(
           "The SSPR portal may require CAPTCHA/HIP or MFA. Use RESET_HEADLESS=false, " +
           "RESET_MANUAL_PAUSE_MS=120000 to solve CAPTCHA in the browser window after email is filled, " +
           "or set RESET_DEBUG_SCREENSHOT_DIR to capture PNGs. " +
-          "Or set RESET_LINK_ONLY=true to email the portal URL without browser automation.",
+          "Or use link-only mode (default unless RESET_LINK_ONLY=false) to email the portal URL without browser automation.",
         phase: "sspr_navigation",
         screenshotAvailable: !!ssprResult.screenshotBase64,
         attemptsUsed,

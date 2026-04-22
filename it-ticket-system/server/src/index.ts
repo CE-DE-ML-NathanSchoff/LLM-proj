@@ -48,7 +48,7 @@ if (forceHttp || !tlsFilesOk) {
   }
   http.createServer(app).listen(PORT, '0.0.0.0', () => {
     console.log('----------------------------------------------------');
-    console.log('✅ Server (HTTP dev)');
+    console.log('Server (HTTP dev) listening');
     console.log(`   User Portal:  http://localhost:${PORT}/user.html`);
     console.log(`   Admin Portal: http://localhost:${PORT}/admin.html`);
     console.log('----------------------------------------------------');
@@ -60,7 +60,7 @@ if (forceHttp || !tlsFilesOk) {
   };
   https.createServer(httpsOptions, app).listen(PORT, '0.0.0.0', () => {
     console.log('----------------------------------------------------');
-    console.log('✅ Server (HTTPS)');
+    console.log('Server (HTTPS) listening');
     console.log(`   User Portal:  https://localhost:${PORT}/user.html`);
     console.log(`   Admin Portal: https://localhost:${PORT}/admin.html`);
     console.log('----------------------------------------------------');

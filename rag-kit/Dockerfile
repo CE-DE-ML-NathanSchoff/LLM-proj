@@ -1,22 +1,40 @@
-# RAG MCP — stdio. Mount a volume for RAG_INDEX_PATH in production.
-# Example:
-#   docker build -t rag-kit-mcp ./rag-kit
-#   docker run -i --rm -v %CD%\rag-data:/data -e RAG_INDEX_PATH=/data/index.json -e OPENAI_API_KEY=... rag-kit-mcp
+# Build the image:
+# docker build -t password-reset-mcp .
 
-FROM node:20-bookworm-slim AS build
+# ==========================================
+# STAGE 1: Builder
+# Compiles the TypeScript code
+# ==========================================
+FROM mcr.microsoft.com/playwright:v1.44.1-jammy AS builder
+
 WORKDIR /app
+
+# Install ALL dependencies (including devDependencies needed for TS build)
 COPY package.json package-lock.json* ./
 RUN npm ci
+
+# Copy source code and build it
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
 
-FROM node:20-bookworm-slim
+# ==========================================
+# STAGE 2: Production
+# The final, lean container
+# ==========================================
+FROM mcr.microsoft.com/playwright:v1.44.1-jammy
+
 WORKDIR /app
-ENV NODE_ENV=production
+
+# Install ONLY production dependencies
 COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev
-COPY --from=build /app/dist ./dist
-# Default index inside container (override with volume + RAG_INDEX_PATH)
-ENV RAG_INDEX_PATH=/data/rag-index.json
-CMD ["node", "dist/mcp/index.js"]
+
+# Copy the compiled JS from the builder stage
+COPY --from=builder /app/dist ./dist
+
+# Lock in production mode
+ENV NODE_ENV=production
+
+# Execute the MCP server over stdio
+CMD ["node", "dist/index.js"]

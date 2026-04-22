@@ -4,6 +4,10 @@
     "module": "commonjs",
     "rootDir": "./src",
     "outDir": "./dist",
+    "baseUrl": ".",
+    "paths": {
+      "rag-kit/retrieve-loader": ["./node_modules/rag-kit/dist/retrieveLoader"]
+    },
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,

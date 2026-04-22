@@ -8,8 +8,10 @@ import { Router } from 'express';
 import { PrismaClient, type Ticket } from '@prisma/client';
 // Note: We now import answerFollowUp too
 import { analyzeTicket, answerFollowUp } from './aiService';
+import { retrieveRagChunksForQuery } from './ragBridge';
 import { recordEvent } from './metrics';
 import { loadMcpDelivery } from './loadMcpDelivery';
+import { callPasswordResetMcp, useMcpPasswordHttp } from './mcpHttpClient';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -60,9 +62,33 @@ async function trySendSsprEmail(
       return { ok: false, error: parsed.error.message };
     }
 
-    const outcome = await m.deliverPasswordReset(parsed.data);
+    let outcome: unknown;
+    /** Where delivery actually ran (MCP HTTP is preferred when enabled; local = in-process or fallback). */
+    let ssprDeliveryChannel: 'mcp-http' | 'local' = 'local';
 
-    if (outcome.success) {
+    if (useMcpPasswordHttp()) {
+      try {
+        outcome = await callPasswordResetMcp(parsed.data as Record<string, unknown>);
+        ssprDeliveryChannel = 'mcp-http';
+      } catch (httpErr) {
+        console.warn(
+          '[tsapi] MCP password HTTP call failed; falling back to local delivery:',
+          httpErr
+        );
+        outcome = await m.deliverPasswordReset(parsed.data);
+        ssprDeliveryChannel = 'local';
+      }
+    } else {
+      outcome = await m.deliverPasswordReset(parsed.data);
+      ssprDeliveryChannel = 'local';
+    }
+
+    if (outcome && (outcome as { success?: boolean }).success) {
+      const ok = outcome as {
+        partial?: boolean;
+        deliveryEmail: string;
+        resetUrl: string;
+      };
       const updated = await prisma.ticket.update({
         where: { id: ticketId },
         data: { passwordResetSentAt: new Date(), passwordResetLastError: null },
@@ -70,20 +96,27 @@ async function trySendSsprEmail(
       await recordEvent(prisma, {
         eventType: 'sspr.email_sent',
         ticketId,
-        payload: { via: 'mcp-password-reset', partial: Boolean(outcome.partial) },
+        payload: {
+          deliveryChannel: ssprDeliveryChannel,
+          mcpHttpConfigured: useMcpPasswordHttp(),
+          httpFallback:
+            useMcpPasswordHttp() && ssprDeliveryChannel === 'local' ? true : false,
+          partial: Boolean(ok.partial),
+        },
       });
       return {
         ok: true,
-        sentTo: outcome.deliveryEmail,
-        resetUrl: outcome.resetUrl,
+        sentTo: ok.deliveryEmail,
+        resetUrl: ok.resetUrl,
         ticket: updated,
       };
     }
 
+    const fail = outcome as { error?: string; hint?: string; note?: string; phase?: string };
     const msg = [
-      outcome.error,
-      outcome.hint,
-      outcome.note,
+      fail.error,
+      fail.hint,
+      fail.note,
     ]
       .filter(Boolean)
       .join(' — ');
@@ -100,8 +133,9 @@ async function trySendSsprEmail(
       ticketId,
       payload: {
         error: msg.slice(0, 500),
-        via: 'mcp-password-reset',
-        phase: outcome.phase ?? null,
+        deliveryChannel: ssprDeliveryChannel,
+        mcpHttpConfigured: useMcpPasswordHttp(),
+        phase: fail.phase ?? null,
       },
     });
     return { ok: false, error: msg };
@@ -359,7 +393,22 @@ router.post('/:id/analyze', async (req, res) => {
 
     await prisma.ticket.update({ where: { id: ticketId }, data: { status: 'analyzing' } });
 
-    const aiResponse = await analyzeTicket(ticket.title, ticket.description);
+    const ragQuery = [ticket.title, ticket.description || '']
+      .filter((s) => String(s).trim())
+      .join('\n');
+    let ragChunks = await retrieveRagChunksForQuery(ragQuery);
+    if (
+      ticket.issueCategory === 'password_reset' &&
+      process.env.TICKET_RAG_ON_PASSWORD_TICKET?.trim() !== '1'
+    ) {
+      ragChunks = undefined;
+    }
+
+    const aiResponse = await analyzeTicket(
+      ticket.title,
+      ticket.description,
+      ragChunks
+    );
     const intent = aiResponse.routingIntent;
 
     let finalStatus: string;
@@ -405,6 +454,7 @@ router.post('/:id/analyze', async (req, res) => {
         routingIntent: intent,
         complexity: aiResponse.complexity,
         finalStatus,
+        ragChunksUsed: ragChunks?.length ?? 0,
       },
     });
 
@@ -443,8 +493,23 @@ router.post('/:id/followup', async (req, res) => {
     if (!ticket.aiSolution) return res.status(400).json({ error: 'Ticket has no AI solution yet' });
     if (ticket.aiFollowUpAnswer) return res.status(400).json({ error: 'Follow-up already used' });
 
-    // Call AI
-    const answer = await answerFollowUp(ticket.title, ticket.aiSolution, question);
+    const ragQuery = [ticket.title, question, ticket.aiSolution || '']
+      .filter((s) => String(s).trim())
+      .join('\n');
+    let ragChunks = await retrieveRagChunksForQuery(ragQuery);
+    if (
+      ticket.issueCategory === 'password_reset' &&
+      process.env.TICKET_RAG_ON_PASSWORD_TICKET?.trim() !== '1'
+    ) {
+      ragChunks = undefined;
+    }
+
+    const answer = await answerFollowUp(
+      ticket.title,
+      ticket.aiSolution,
+      question,
+      ragChunks
+    );
 
     const updated = await prisma.ticket.update({
       where: { id: parseInt(id) },
